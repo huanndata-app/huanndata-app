@@ -1,0 +1,87 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { DatabaseSync } from "node:sqlite"
+import { schema, initial, money, weatherUrl } from "../lib/farm.ts"
+import { fallback, parseRates } from "../lib/market.ts"
+import { prediction, stats, supported } from "../lib/vision.ts"
+import { classify } from "../public/scores.mjs"
+const labels = JSON.parse(readFileSync("public/models/labels.json", "utf8"))
+test("validates records before saving or importing", () => {
+  assert.deepEqual(schema.parse(initial), initial)
+  assert.ok(!schema.safeParse({ ...initial, city: "unknown" }).success)
+  assert.ok(!schema.safeParse({ ...initial, contacts: [{ id: "c", name: "test", phone: "999" }] }).success)
+  assert.ok(
+    !schema.safeParse({ ...initial, stock: [{ id: "s", name: "test", quantity: -1, unit: "kg" }] }).success,
+  )
+  assert.deepEqual(schema.parse({ ...initial, stock: undefined }).stock, [])
+})
+test("owner data is isolated and stale writes fail", () => {
+  const db = new DatabaseSync(":memory:")
+  db.exec(readFileSync("drizzle/0000_books.sql", "utf8"))
+  const put = db.prepare("INSERT OR IGNORE INTO farm_books (owner_id,payload) VALUES (?,?)")
+  const update = db.prepare(
+    "UPDATE farm_books SET payload=?,revision=revision+1 WHERE owner_id=? AND revision=?",
+  )
+  const first = db.prepare("SELECT payload FROM farm_books WHERE owner_id=?")
+  assert.equal(put.run("A", "a").changes, 1)
+  assert.equal(put.run("A", "overwritten").changes, 0)
+  put.run("B", "b")
+  assert.equal(update.run("saved", "A", 1).changes, 1)
+  assert.equal(update.run("old", "A", 1).changes, 0)
+  assert.equal(first.get("B").payload, "b")
+  assert.equal(first.get("A").payload, "saved")
+  db.close()
+})
+test("market parsing preserves the price date and rejects partial feeds", () => {
+  const html =
+    "Price date: <span>28-12-2026</span><table>" +
+    ["Groundnut (bold)", "Tomato", "Gram (chana)"]
+      .map((n) => "<tr><td>" + n + "</td><td>₹1,330</td><td>₹1,605</td></tr>")
+      .join("") +
+    "</table>"
+  assert.deepEqual(parseRates(html, "જૂનાગઢ", "2026-12-28").rows[0], ["મગફળી જાડી", 1330, 1605])
+  assert.equal(parseRates(html, "જૂનાગઢ", "2026-12-27"), null)
+  assert.equal(parseRates("No rates", "જૂનાગઢ", "2026-12-28"), null)
+  assert.equal(
+    parseRates("મગફળી જાડી 1225 1615 ઘઉં લોકવન 555 649 ચણા પીળા 1200 1470", "રાજકોટ", "2026-12-28").date,
+    "",
+  )
+  assert.equal(fallback("રાજકોટ").snapshot, true)
+  assert.equal(money((1330 * 100) / 20), "₹6,650")
+  assert.equal(money(-25), "−₹25")
+})
+test("only the public city coordinates are sent to the forecast service", () => {
+  const url = new URL(weatherUrl("જૂનાગઢ"))
+  assert.equal(url.host, "api.open-meteo.com")
+  assert.equal(url.searchParams.get("timezone"), "Asia/Kolkata")
+  assert.equal(url.searchParams.get("forecast_days"), "7")
+})
+test("photo statistics and poor-light warning", () => {
+  assert.deepEqual(stats(new Uint8ClampedArray([40, 160, 55, 255])), {
+    green: 100,
+    yellow: 0,
+    brown: 0,
+    light: 85,
+  })
+  assert.match(prediction(undefined, "કપાસ", { light: 5, green: 5, brown: 30, yellow: 20 }), /પ્રકાશ/)
+})
+test("every enabled crop has leaf labels in the bundled model", () => {
+  for (const name of Object.values(supported))
+    assert.ok(
+      labels.labels.some((label) => label.startsWith(name + "|leaf|")),
+      name,
+    )
+})
+test("unknown, low confidence and mismatched results abstain", () => {
+  const v = new Array(labels.labels.length).fill(0),
+    s = { green: 50, brown: 5, yellow: 9, light: 100 }
+  assert.equal(classify(v, labels).label, "")
+  v[labels.labels.indexOf("groundnut|leaf|healthy")] = 24
+  const top = classify(v, labels)
+  assert.match(prediction(top, "મગફળી", s), /સ્વસ્થ/)
+  assert.match(prediction(top, "કપાસ", s), /વિશ્વસનીય મેળ/)
+  assert.match(prediction({ ...top, score: 0.79 }, "મગફળી", s), /વિશ્વસનીય મેળ/)
+  assert.match(prediction({ label: "cotton|whole_plant|healthy", score: 1 }, "કપાસ", s), /વિશ્વસનીય મેળ/)
+  assert.equal(classify([NaN], labels), null)
+})

@@ -1,0 +1,6 @@
+Sarox Plangton 2.0 by sarang-sketch, Apache 2.0.
+https://huggingface.co/sarang-sketch/sarox-agriDetect/tree/de3c41680441e3a4ba2be7398a338a87fc976e16
+sarox-v2.onnx is model.onnx without modification. labels.json is a reduced and reorganized version of config.json.
+ONNX Runtime Web 1.22.0, Microsoft Corporation, MIT. Includes the WASM SIMD CPU runtime.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+See LICENSE-Apache.txt and LICENSE-MIT.txt in this directory.
