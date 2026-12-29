@@ -1,3 +1,4 @@
+import yards from "./yards.json" with { type: "json" }
 import { z } from "zod"
 export const places: Record<string, [number, number]> = {
   જૂનાગઢ: [21.5222, 70.4579],
@@ -107,13 +108,13 @@ const entry = z.object({
 export const schema = z.object({
   name: z.string().trim().max(35),
   city: label.refine((c) => Object.hasOwn(places, c)),
-  market: z.enum(["જૂનાગઢ", "રાજકોટ"]),
+  market: label.refine((c) => Object.values(yards).includes(c)),
   crops: z.array(crop).max(150),
   tasks: z.array(task).max(600),
   reports: z.array(scan).max(150),
   contacts: z.array(contact).max(100),
   expenses: z.array(entry).max(700),
-  stars: z.array(label).max(100),
+  stars: z.array(label).max(600),
   stock: z
     .array(z.object({ id: label, name: label, quantity: z.number().min(0).max(1000000), unit: label }))
     .max(300)

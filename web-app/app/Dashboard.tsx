@@ -24,7 +24,7 @@ import {
   Moon,
 } from "lucide-react"
 import { nice, money, sky, today, crops, type Book } from "../lib/farm"
-import { sources, type Market, type Row } from "../lib/market"
+import { markets, yardLinks, searchCrop, type Row } from "../lib/market"
 import { useForecast, useMarket } from "../lib/useFarm"
 export function CropIcon({ name, size = 44 }: { name: string; size?: number }) {
   const idx = crops.slice(0, 11).findIndex((n) => name.includes(n))
@@ -322,33 +322,38 @@ export function Mandi({
   feed: ReturnType<typeof useMarket>
   reload: () => void
 }) {
-  const { rates: r, busy } = feed,
+  const { date, setDate, busy, days } = feed,
+    r = full ? feed.rates : feed.latest,
     [q, setQ] = useState(""),
     [fav, setFav] = useState(false),
-    [unit, setUnit] = useState(20),
-    [calc, setCalc] = useState<Row | null>(null),
-    [kg, setKg] = useState("100")
+    [selected, setSelected] = useState(""),
+    [kg, setKg] = useState("20")
+  const calc = r?.rows.find((a) => a[0] === selected)
   const star = (a: Row) => book.stars.includes(a[0])
-  const rows = r.rows
-    .filter((a) => !full || ((!fav || star(a)) && a[0].includes(q.trim())))
+  const rows = (r?.rows || [])
+    .filter((a) => !full || ((!fav || star(a)) && searchCrop(a[0]).includes(searchCrop(q))))
     .sort((a, b) => Number(star(b)) - Number(star(a)))
-  const desc = r.date ? nice(r.date, true) : "ભાવની તારીખ આપેલી નથી"
+  const onlyModal = rows.length > 0 && rows.every((a) => a[2] === undefined)
+  function changeDay(day: string) {
+    setDate(day)
+    setSelected("")
+  }
   const who = (
     <label className="picker">
-      <MapPin size={16} />
+      <MapPin size={17} />
       <select
-        aria-label="માર્કેટ યાર્ડ"
+        aria-label="શહેર / માર્કેટ યાર્ડ"
         value={book.market}
         onChange={(e) => {
-          save({ market: e.target.value as Market })
-          setCalc(null)
-          setQ("")
+          save({ market: e.target.value })
+          setSelected("")
         }}
       >
-        <option>જૂનાગઢ</option>
-        <option>રાજકોટ</option>
+        {markets.map((m) => (
+          <option key={m}>{m}</option>
+        ))}
       </select>
-      <ChevronDown size={14} />
+      <ChevronDown size={15} />
     </label>
   )
   return (
@@ -370,44 +375,115 @@ export function Mandi({
             </button>
           )}
         </div>
-        <div className="marketInfo">
-          {who}
-          <small>
-            {r.snapshot ? "સંગ્રહિત · " : ""}
-            {desc}
-          </small>
-        </div>
-        {full && (
-          <div className="filters">
-            <label className="search">
-              <Search size={20} />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="પાક શોધો" />
+        {full ? (
+          <div className="yardSelect">
+            <div>
+              <span>શહેર / માર્કેટ યાર્ડ</span>
+              {who}
+            </div>
+            <label>
+              <span>ભાવની તારીખ</span>
+              <input
+                type="date"
+                aria-label="ભાવની તારીખ"
+                value={date || r?.date || ""}
+                max={today()}
+                onChange={(e) => changeDay(e.target.value)}
+              />
             </label>
-            <button className={"chip " + (fav ? "chosen" : "")} onClick={() => setFav(!fav)}>
-              <Star size={18} fill={fav ? "currentColor" : "none"} />
-              પસંદગી
-            </button>
-            <select aria-label="ભાવનું એકમ" value={unit} onChange={(e) => setUnit(+e.target.value)}>
-              <option value="20">20 કિલો</option>
-              <option value="100">100 કિલો</option>
-              <option value="1">1 કિલો</option>
-            </select>
+          </div>
+        ) : (
+          <div className="marketInfo">
+            {who}
+            <small>{r ? (r.snapshot ? "સંગ્રહિત · " : "") + nice(r.date, true) : "ભાવ મળ્યા નથી"}</small>
           </div>
         )}
-        <div className="rateLine tablehead">
-          <span>પાક · {unit} કિલો</span>
-          <span>ઓછો ભાવ</span>
-          <span>વધુ ભાવ</span>
-          {full && <span />}
-        </div>
+        {full && (
+          <>
+            <div className="yardDays" aria-label="ઉપલબ્ધ તારીખો">
+              <button className="chip" aria-pressed={!date} onClick={() => changeDay("")}>
+                છેલ્લા ભાવ
+              </button>
+              {days.map((d) => (
+                <button
+                  key={d.date}
+                  aria-label={nice(d.date, true)}
+                  className="chip"
+                  aria-pressed={date === d.date}
+                  onClick={() => changeDay(d.date)}
+                >
+                  {nice(d.date)}
+                </button>
+              ))}
+            </div>
+            <div className="filters priceFilters">
+              <label className="search">
+                <Search size={20} />
+                <input
+                  aria-label="પાક શોધો"
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="પાક શોધો"
+                />
+              </label>
+              <button
+                className={"chip " + (fav ? "chosen" : "")}
+                aria-pressed={fav}
+                onClick={() => setFav(!fav)}
+              >
+                <Star size={18} fill={fav ? "currentColor" : "none"} />
+                પસંદગી
+              </button>
+            </div>
+            <div className="priceSummary" aria-live="polite">
+              <b>પ્રતિ 20 કિલો</b>
+              {r && (
+                <span>
+                  {nice(r.date, true)} · {rows.length} ભાવ{r.snapshot ? " · સંગ્રહિત" : ""}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+        {!!rows.length && (
+          <div className="rateLine tablehead">
+            <span>{full ? "પાક / જાત" : "પાક · 20 કિલો"}</span>
+            {onlyModal ? (
+              <span className="modalRate">પ્રચલિત ભાવ</span>
+            ) : (
+              <>
+                <span>ઓછો ભાવ</span>
+                <span>વધુ ભાવ</span>
+              </>
+            )}
+            {full && <span />}
+          </div>
+        )}
         {rows.slice(0, full ? rows.length : 3).map((a) => (
           <div className="rateLine" key={a[0]}>
-            <button className="itemname" onClick={() => (full ? setCalc(a) : open())}>
+            <button
+              className="itemname"
+              onClick={() => {
+                if (!full) return open()
+                setKg("20")
+                setSelected(a[0])
+              }}
+            >
               <CropIcon name={a[0]} size={full ? 42 : 38} />
               {a[0]}
             </button>
-            <span>{money((a[1] * unit) / 20)}</span>
-            <b>{money((a[2] * unit) / 20)}</b>
+            {a[2] === undefined ? (
+              <b className="modalRate">
+                {!onlyModal && <small>પ્રચલિત </small>}
+                {money(a[1])}
+              </b>
+            ) : (
+              <>
+                <span>{money(a[1])}</span>
+                <b>{money(a[2])}</b>
+              </>
+            )}
             {full && (
               <button
                 className="circle"
@@ -423,21 +499,71 @@ export function Mandi({
           </div>
         ))}
         {!rows.length && (
-          <p className="meta">{fav ? "પાક પસંદ કરવા તારાનું ચિહ્ન દબાવો." : "આ નામના ભાવ મળ્યા નથી."}</p>
+          <div className="priceEmpty">
+            {r ? (
+              <>
+                <p>{fav ? "પસંદ કરેલા પાકના ભાવ મળ્યા નથી." : "આ નામના પાકનો ભાવ મળ્યો નથી."}</p>
+                <button
+                  className="textbtn"
+                  onClick={() => {
+                    setFav(false)
+                    setQ("")
+                  }}
+                >
+                  બધા પાક બતાવો
+                </button>
+              </>
+            ) : busy ? (
+              <p>ભાવ તપાસી રહ્યા છીએ…</p>
+            ) : (
+              <>
+                <p>
+                  {book.market} યાર્ડમાં {date ? nice(date, true) + "ના " : ""}ભાવ ઉપલબ્ધ નથી.
+                </p>
+                {full && feed.latest && (
+                  <button className="textbtn" onClick={() => changeDay("")}>
+                    {nice(feed.latest.date, true)}ના ભાવ જુઓ
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         )}
-        {full && (
+        {full && r && (
           <>
-            <p className="meta">પાકનું નામ દબાવીને વેચાણની અંદાજિત રકમ ગણો. ભાવની ખાતરી યાર્ડમાં કરજો.</p>
+            {rows.some((a) => a[2] === undefined) && (
+              <p className="meta">
+                પ્રચલિત ભાવ એટલે જે ભાવે સૌથી વધુ સોદા થયા. આ નોંધો માટે ઓછો અને વધુ ભાવ મળ્યો નથી.
+              </p>
+            )}
+            <p className="meta">વેચાણની રકમ ગણવા પાકનું નામ દબાવો. સોદા પહેલાં યાર્ડમાં ભાવની ખાતરી કરો.</p>
             <p className="meta">
-              <a target="_blank" rel="noreferrer" href={sources[r.market]}>
-                {r.market === "જૂનાગઢ" ? "જૂનાગઢ APMC · Keshod.in" : "રાજકોટ APMC"}
-              </a>{" "}
-              · {r.snapshot ? "સાચવેલી માહિતી" : "સ્ત્રોત તપાસ્યો"} {nice(r.checked, true)}
+              {r.source === "yard" ? (
+                <a target="_blank" rel="noreferrer" href={yardLinks[r.market]}>
+                  {r.market} APMC
+                </a>
+              ) : (
+                <>
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href="https://www.data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi"
+                  >
+                    AGMARKNET · data.gov.in
+                  </a>
+                  {" · "}
+                  <a href="https://github.com/vivekg7/mandi/tree/data" target="_blank" rel="noreferrer">
+                    Mandi
+                  </a>
+                </>
+              )}
+              {" · "}
+              {r.snapshot ? "સંગ્રહિત" : "તપાસ્યું"} {nice(r.checked, true)}
             </p>
           </>
         )}
       </section>
-      {full && calc && <CalculatorPanel calc={calc} kg={kg} setKg={setKg} close={() => setCalc(null)} />}
+      {full && calc && <CalculatorPanel calc={calc} kg={kg} setKg={setKg} close={() => setSelected("")} />}
     </div>
   )
 }
@@ -470,10 +596,11 @@ function CalculatorPanel({
           <input type="number" min="0" value={kg} onChange={(e) => setKg(e.target.value)} />
         </label>
         <div className="callout">
-          કુલ અંદાજિત વેચાણ
+          કુલ અંદાજિત વેચાણ {calc[2] === undefined ? " · પ્રચલિત ભાવ મુજબ" : ""}
           <h2>
             {Number(kg) > 0
-              ? money((calc[1] * +kg) / 20) + " – " + money((calc[2] * +kg) / 20)
+              ? money((calc[1] * +kg) / 20) +
+                (calc[2] === undefined ? "" : " – " + money((calc[2] * +kg) / 20))
               : "વજન દાખલ કરો"}
           </h2>
           ખર્ચની કપાત પહેલાં

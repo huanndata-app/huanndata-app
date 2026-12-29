@@ -1,119 +1,239 @@
-export const sources = { જૂનાગઢ: "https://keshod.in/en/mandi/", રાજકોટ: "https://apmcrajkot.com/" }
-export type Market = keyof typeof sources
-export type Row = [string, number, number]
-export type Rates = { market: Market; rows: Row[]; date: string; checked: string; snapshot: boolean }
-export const reference: Record<Market, Row[]> = {
-  જૂનાગઢ: [
-    ["મગફળી જાડી", 1330, 1605],
-    ["ઘઉં લોકવન", 520, 628],
-    ["ચણા", 1200, 1451],
-    ["જીરું", 4200, 4900],
-    ["સોયાબીન", 1300, 1612],
-    ["મગફળી જીણી", 1320, 1500],
-    ["મગ", 1500, 1782],
-    ["અડદ", 1500, 1920],
-    ["ધાણા", 2000, 2400],
-    ["તલ", 2500, 3048],
-    ["તુવેર", 1700, 2150],
-    ["બટેટા", 120, 200],
-    ["ડુંગળી સૂકી", 100, 350],
-    ["લસણ", 1200, 3200],
-    ["ટમેટા", 500, 600],
-  ],
-  રાજકોટ: [
-    ["કપાસ બી.ટી.", 1840, 2021],
-    ["મગફળી જાડી", 1225, 1615],
-    ["ઘઉં લોકવન", 555, 649],
-    ["ચણા પીળા", 1200, 1470],
-    ["જીરું", 4375, 4853],
-    ["મગફળી જીણી", 1215, 1569],
-    ["સોયાબીન", 1380, 1474],
-    ["લસણ", 1045, 2050],
-    ["મગ", 1325, 1845],
-    ["તુવેર", 1234, 2070],
-    ["ડુંગળી સૂકી", 105, 311],
-    ["બટેટા", 71, 268],
-    ["ટમેટા", 153, 326],
-  ],
+import yards from "./yards.json" with { type: "json" }
+import names from "./commodities.json" with { type: "json" }
+
+export type Market = string
+// INR per 20 kg. A two-element row is the modal price only.
+export type Row = [name: string, price: number, high?: number]
+export type Rates = {
+  market: string
+  date: string
+  checked: string
+  snapshot: boolean
+  source: "yard" | "mandi"
+  rows: Row[]
 }
-export function fallback(market: Market): Rates {
-  return {
-    market,
-    rows: reference[market],
-    date: market === "જૂનાગઢ" ? "2026-12-26" : "",
-    checked: "2026-12-28",
-    snapshot: true,
+const yardMap: Record<string, string> = yards,
+  crops: Record<string, string> = names
+export const markets = Object.values(yards).sort((a, b) => a.localeCompare(b, "gu"))
+export const yardLinks: Record<string, string> = {
+  રાજકોટ: "https://www.apmcrajkot.com/daily_rates",
+  જૂનાગઢ: "https://apmcjunagadh.org/daily-rates",
+}
+export function dateOK(d: string, limit: string) {
+  return (
+    /^\d{4}-\d\d-\d\d$/.test(d) &&
+    d >= "2000-01-01" &&
+    d <= limit &&
+    Number.isFinite(Date.parse(d)) &&
+    new Date(d).toISOString().startsWith(d)
+  )
+}
+export function per20(q: unknown) {
+  return typeof q === "number" && q > 0 && Number.isFinite(q) ? Math.round(q * 20) / 100 : 0
+}
+const varieties = new Map(
+  Object.entries({
+    Other: "",
+    Local: "સ્થાનિક",
+    Bold: "જાડી",
+    Sharbati: "શરબતી",
+    Deshi: "દેશી",
+    "Deshi Red": "દેશી લાલ",
+    "Deshi White": "દેશી સફેદ",
+    Desi: "દેશી",
+    "Desi (Whole)": "દેશી આખા",
+    "Desi(Whole)": "દેશી આખા",
+    "Narma BT Cotton": "બી.ટી.",
+    White: "સફેદ",
+    "White (whole)": "સફેદ આખા",
+    "White (SAFED)": "સફેદ",
+    Red: "લાલ",
+    Yellow: "પીળી",
+    Black: "કાળા",
+    Green: "લીલી",
+    Average: "મધ્યમ",
+    Medium: "મધ્યમ",
+    Large: "મોટા",
+    Best: "ઉત્તમ",
+    Lokwan: "લોકવન",
+    "Lokwan Gujrat": "લોકવન ગુજરાત",
+    "Cotton (Ginned)": "રૂ",
+    "Cotton (Unginned)": "કાચો",
+    "Jowar ( White)": "સફેદ",
+    "Jowar (Yellow)": "પીળી",
+    Bansi: "બંસી",
+    Nasik: "નાસિક",
+    Hybrid: "હાઇબ્રિડ",
+    "A-1, Green": "A-1 લીલા",
+    "Rajasthan Tukdi": "રાજસ્થાન ટુકડી",
+    "Paddy Medium": "મધ્યમ",
+    "Paddy fine": "ઝીણી",
+    Round: "ગોળ",
+    Kalyan: "કલ્યાણ",
+    "Big (With Shell)": "મોટી (છાલ સાથે)",
+    Seed: "બીજ",
+    "Banana - Ripe": "પાકાં",
+    "Grade A": "ગ્રેડ A",
+    "Grade B": "ગ્રેડ B",
+    FAQ: "",
+  }),
+)
+const redundant = new Set([
+  "Arhar (Whole)",
+  "Black Gram (Whole)",
+  "Green (Whole)",
+  "Beans (Whole)",
+  "Paddy",
+  "Bhindi",
+  "Caster",
+  "Soyabeen",
+  "Suva",
+  "Seethaphal",
+  "Pomogranate",
+  "Sapota",
+  "Peas cod",
+  "Guaar",
+  "Gwar",
+  "Horse gram (Whole)",
+  "Methiseeds",
+  "Coriander",
+  "Mousambi",
+  "Mataki (W)",
+  "Moath (W)",
+  "Green Chilly",
+  "Green Ginger",
+  "Ber(Zizyphus)",
+  "Pigeon Pea (Arhar Fali)",
+  "Whole",
+])
+function label(c: string, v: string, g: string) {
+  const base = Object.hasOwn(crops, c) ? crops[c] : c
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
+  const kind = varieties.get(v) ?? (redundant.has(v) || norm(c).startsWith(norm(v)) ? "" : v)
+  const grade = varieties.get(g) ?? g
+  return [base, kind, kind === grade ? "" : grade].filter(Boolean).join(" ")
+}
+export type Feed = { v: number; state: string; days?: string[]; series?: unknown[]; rows?: unknown[] }
+export function stateRates(
+  market: string,
+  quotes: Feed | null,
+  history: Feed | null,
+  checked: string,
+  snapshot = false,
+): Rates[] {
+  const raw = Object.keys(yardMap).find((k) => yardMap[k] === market)
+  if (!raw) return []
+  const days = new Map<string, Map<string, Row>>()
+  function add(r: unknown[], date: string, a: number, b?: number) {
+    if (!a || !dateOK(date, checked)) return
+    if (!days.has(date)) days.set(date, new Map())
+    const key = JSON.stringify(r.slice(0, 5)),
+      name = label(String(r[2]), String(r[3]), String(r[4]))
+    if (name && name.length <= 78) days.get(date)!.set(key, b === undefined ? [name, a] : [name, a, b])
   }
-}
-const translate: Record<string, string> = {
-  "Groundnut (bold)": "મગફળી જાડી",
-  "Groundnut (small)": "મગફળી જીણી",
-  "Wheat (Lokwan)": "ઘઉં લોકવન",
-  "Wheat (Tukda)": "ઘઉં ટુકડા",
-  "Gram (chana)": "ચણા",
-  Cumin: "જીરું",
-  Soybean: "સોયાબીન",
-  "Tur (pigeon pea)": "તુવેર",
-  Moong: "મગ",
-  Urad: "અડદ",
-  Sesame: "તલ",
-  "Coriander seed": "ધાણા",
-  Potato: "બટેટા",
-  "Onion (dry)": "ડુંગળી સૂકી",
-  Tomato: "ટમેટા",
-  "Castor seed": "એરંડા",
-  Garlic: "લસણ",
-  "લસણ સુકુ": "લસણ",
-  Cabbage: "કોબી",
-  Cauliflower: "ફ્લાવર",
-  Brinjal: "રીંગણ",
-  Ginger: "આદુ",
-  Lemon: "લીંબુ",
+  if (
+    history?.v === 1 &&
+    history.state === "Gujarat" &&
+    Array.isArray(history.days) &&
+    Array.isArray(history.series)
+  ) {
+    const dates = history.days
+    for (const r of history.series) {
+      if (!Array.isArray(r) || r[1] !== raw || !Array.isArray(r[5]) || r[5].length !== dates.length) continue
+      dates.forEach((date, i) => add(r, date, per20(r[5][i])))
+    }
+  }
+  if (quotes?.v === 1 && quotes.state === "Gujarat" && Array.isArray(quotes.rows)) {
+    for (const r of quotes.rows) {
+      if (!Array.isArray(r) || r[1] !== raw) continue
+      const a = per20(r[6]),
+        b = per20(r[7])
+      if (a && b >= a) add(r, r[5], a, b)
+      else add(r, r[5], per20(r[8]))
+    }
+  }
+  return Array.from(days, ([date, records]) => {
+    const rows = Array.from(records.values()),
+      seen = new Set<string>()
+    for (const row of rows) {
+      const orig = row[0]
+      let n = 1
+      while (seen.has(row[0])) row[0] = orig + " (" + ++n + ")"
+      seen.add(row[0])
+    }
+    return { market, date, checked, snapshot, source: "mandi" as const, rows }
+  }).sort((a, b) => b.date.localeCompare(a.date))
 }
 function clean(s: string) {
   return s
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ")
-    .replace(/&#8377;|₹|,/g, "")
+    .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/\s+/g, " ")
     .trim()
 }
-export function parseRates(html: string, market: Market, checked: string): Rates | null {
+export function yardDay(
+  market: string,
+  date: string,
+  checked: string,
+  payload: unknown,
+  snapshot = false,
+): Rates | null {
+  if (!dateOK(date, checked)) return null
   const rows: Row[] = []
-  function add(k: string, a: string, b: string) {
-    const min = Number(a),
-      max = Number(b)
-    if (k && k.length < 48 && min > 0 && min <= max && max < 99999 && !rows.some((r) => r[0] === k))
-      rows.push([k, min, max])
+  function add(raw: string, low: unknown, high: unknown, veg = false) {
+    let key = clean(raw)
+      .replace(/^જીરૂ$/, "જીરું")
+      .replace("ડુંગળી સુકી", "ડુંગળી સૂકી")
+      .replace(/^લસણ સુકુ$/, "લસણ")
+      .replace(/^મકાઇ/, "મકાઈ")
+    if (veg && ["વટાણા", "મેથી"].includes(key)) key = key === "વટાણા" ? "લીલા વટાણા" : "મેથીની ભાજી"
+    const a = Number(low),
+      b = Number(high)
+    if (key && key.length <= 80 && a > 0 && a <= b && Number.isFinite(b) && !rows.some((r) => r[0] === key))
+      rows.push([key, a, b])
   }
-  let date = ""
-  if (market === "જૂનાગઢ") {
-    const d = clean(html).match(/Price date\s*:?\s*(\d{2})-(\d{2})-(\d{4})/i)
-    if (!d) return null
-    date = [d[3], d[2], d[1]].join("-")
-    if (!Number.isFinite(Date.parse(date)) || date > checked || date < "2026-12-26") return null
-    for (const tr of html.split(/<tr\b/i).slice(1, 120)) {
-      const cells = Array.from(tr.split(/<\/tr>/i)[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi), (x) =>
-        clean(x[1]),
-      )
-      if (cells.length >= 3)
-        add(translate[cells[0]] || (/^[\u0a80-\u0aff ]+$/.test(cells[0]) ? cells[0] : ""), cells[1], cells[2])
-    }
-  } else {
-    const flat = clean(html)
-      .replace(/જીરૂ/g, "જીરું")
-      .replace(/ડુંગળી સુકી/g, "ડુંગળી સૂકી")
-    for (const [name] of reference[market]) {
-      const pos = flat.indexOf(name)
-      if (pos < 0) continue
-      const match = flat.slice(pos + name.length, pos + name.length + 24).match(/^\s*(\d+)\s+(\d+)\b/)
-      if (match) add(name, match[1], match[2])
+  if (market === "જૂનાગઢ" && Array.isArray(payload)) {
+    for (const html of payload) {
+      if (typeof html !== "string") continue
+      for (const [tr] of html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+        const cells = Array.from(tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi), (x) => clean(x[1]))
+        if (cells.length === 5 && /^\d+$/.test(cells[0])) add(cells[1], cells[2], cells[3])
+      }
     }
   }
-  const rank = (key: string) => {
-    const i = reference[market].findIndex((r) => r[0] === key)
-    return i < 0 ? 99 : i
+  if (market === "રાજકોટ" && payload && typeof payload === "object") {
+    const p = payload as Record<string, unknown>
+    for (const list of [p.data, p.datas]) {
+      if (!Array.isArray(list)) return null
+      for (const r of list)
+        if (r?.date === date && typeof r.jansi_gujarati_name === "string")
+          add(r.jansi_gujarati_name, r.lowrate, r.highrate, r.jansi_type === "veg")
+    }
   }
-  rows.sort((a, b) => rank(a[0]) - rank(b[0]))
-  return rows.length >= 3 ? { market, rows, date, checked, snapshot: false } : null
+  return rows.length ? { market, date, checked, snapshot, source: "yard", rows } : null
+}
+export function mergeDays(market: string, ...batches: Rates[][]) {
+  const byDate = new Map<string, Rates>()
+  for (const list of batches)
+    for (const d of list) {
+      if (d?.market !== market || !dateOK(d.date, d.checked) || !Array.isArray(d.rows) || !d.rows.length)
+        continue
+      const old = byDate.get(d.date)
+      if (!old || (old.source !== d.source ? d.source === "yard" : d.checked >= old.checked))
+        byDate.set(d.date, d)
+    }
+  return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date))
+}
+export function onDay(days: Rates[], date: string): Rates | undefined {
+  return date ? days.find((d) => d.date === date) : days[0]
+}
+export function searchCrop(s: string) {
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/બટાટા/g, "બટેટા")
+    .replace(/જીરૂં?/g, "જીરું")
+    .replace(/મકાઇ/g, "મકાઈ")
+    .replace(/ટામેટાં?/g, "ટમેટા")
+    .replace(/મગફળી ઝીણી/g, "મગફળી જીણી")
 }

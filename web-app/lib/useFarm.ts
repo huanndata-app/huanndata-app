@@ -1,7 +1,10 @@
 "use client"
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useMemo, useEffect } from "react"
 import { initial, schema, today, weatherUrl, type Book, type Weather } from "./farm"
-import { fallback, type Rates, type Market } from "./market"
+import { mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
+import quotes from "./quotes.json"
+import history from "./history.json"
+import direct from "./yard-prices.json"
 type Status = "wait" | "server" | "local" | "saving" | "error" | "conflict"
 const key = "annadata-private-local-v1"
 export function useBook() {
@@ -75,36 +78,78 @@ export function useBook() {
   return { book, status, save }
 }
 export function useMarket(m: Market, nonce: number) {
-  const [rates, setRates] = useState<Rates>(fallback(m)),
-    [busy, setBusy] = useState(false)
+  const [date, setDate] = useState("")
+  const seed = useMemo(
+    () => mergeDays(m, stateRates(m, quotes, history, "2026-12-29", true), direct as unknown as Rates[]),
+    [m],
+  )
+  const [store, setStore] = useState({ m, days: seed })
+  const [loading, setLoading] = useState(true),
+    [checking, setChecking] = useState(false)
+  const days = store.m === m ? store.days : seed,
+    key = "yard-v2-" + m
+  function add(data: Rates[]) {
+    setStore((prev) => ({ m, days: mergeDays(m, prev.m === m ? prev.days : seed, data) }))
+  }
   useEffect(() => {
     const controller = new AbortController()
-    let active = true
-    const name = "prices-" + m
-    let prior = fallback(m)
+    let saved: Rates[] = []
     try {
-      const saved = JSON.parse(localStorage.getItem(name) || "null")
-      if (saved?.market === m && saved.rows?.length) prior = { ...saved, snapshot: true }
+      const stored = JSON.parse(localStorage.getItem(key) || "[]")
+      if (Array.isArray(stored)) saved = stored.map((day) => ({ ...day, snapshot: true }))
     } catch {}
-    setRates(prior)
-    setBusy(true)
-    fetch("/api/market?m=" + encodeURIComponent(m) + "&v=" + nonce, { signal: controller.signal })
-      .then((r) => r.json() as Promise<Rates>)
-      .then((d: Rates) => {
-        if (!active || d.snapshot || d.market !== m || d.rows.length < 3 || d.date < prior.date) return
-        setRates(d)
-        localStorage.setItem(name, JSON.stringify(d))
+    setStore({ m, days: mergeDays(m, seed, saved) })
+    setLoading(true)
+    fetch("/api/market?" + new URLSearchParams({ m, v: String(nonce) }), { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) return
+        const latest = await r.json()
+        if (!controller.signal.aborted && Array.isArray(latest)) add(latest)
       })
       .catch(() => {})
       .finally(() => {
-        if (active) setBusy(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
-    return () => {
-      controller.abort()
-      active = false
+    return () => controller.abort()
+  }, [m, nonce, seed])
+  useEffect(() => {
+    if (store.m === m)
+      try {
+        localStorage.setItem(key, JSON.stringify(store.days.slice(0, 35)))
+      } catch {}
+  }, [store, m])
+  useEffect(() => {
+    if (!Object.hasOwn(yardLinks, m)) {
+      setChecking(false)
+      return
     }
-  }, [m, nonce])
-  return { rates: rates.market === m ? rates : fallback(m), busy }
+    const controller = new AbortController()
+    setChecking(true)
+    const now = today()
+    const targets = date
+      ? [date]
+      : [0, 1, 2].map((i) => new Date(Date.parse(now) - i * 86400000).toISOString().slice(0, 10))
+    async function read() {
+      for (const day of targets) {
+        if (controller.signal.aborted) return
+        const q = new URLSearchParams({ m, date: day, v: String(nonce) })
+        const response = await fetch("/api/market?" + q, { signal: controller.signal })
+        if (!response.ok) break
+        const data = await response.json()
+        if (Array.isArray(data) && data[0]?.date === day) {
+          if (!controller.signal.aborted) add(data)
+          break
+        }
+      }
+    }
+    read()
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setChecking(false)
+      })
+    return () => controller.abort()
+  }, [m, date, nonce])
+  return { days, latest: onDay(days, ""), rates: onDay(days, date), date, setDate, busy: loading || checking }
 }
 export function useForecast(city: string, nonce: number) {
   const [data, setData] = useState<{ weather: Weather; city: string; old: boolean } | null>(null),

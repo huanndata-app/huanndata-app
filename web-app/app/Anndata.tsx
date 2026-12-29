@@ -276,14 +276,15 @@ export default function Anndata() {
       a = "હવામાન પેજ પર શહેરનું નામ દબાવી " + p + " પસંદ કરો."
     else if (/ભાવ|બજાર|price|મંડી/.test(q)) {
       const n = crops.find((k) => q.includes(k))
-      const rows = market.rates.rows.filter((r) => !n || r[0].includes(n)).slice(0, 3)
+      const rows = (market.latest?.rows || []).filter((r) => !n || r[0].includes(n)).slice(0, 3)
       a =
         book.market +
         " યાર્ડ. " +
-        (market.rates.date ? nice(market.rates.date, true) : "ભાવની તારીખ મળી નથી.") +
+        (market.latest?.date ? nice(market.latest.date, true) : "ભાવની તારીખ મળી નથી.") +
         " પ્રતિ 20 કિલો. " +
-        (rows.map(([k, l, h]) => k + " " + l + " થી " + h + " રૂપિયા").join(". ") ||
-          "આ પાકની માહિતી મળી નથી.") +
+        (rows
+          .map(([k, l, h]) => k + (h ? " " + l + " થી " + h : " પ્રચલિત ભાવ " + l) + " રૂપિયા")
+          .join(". ") || "આ પાકની માહિતી મળી નથી.") +
         " વેચાણ પહેલાં યાર્ડમાં ખાતરી કરજો."
     } else if (/વરસાદ|હવા|weather|તાપમાન|છંટકાવ|પવન/.test(q)) {
       const w = weather.weather
@@ -904,8 +905,8 @@ export default function Anndata() {
                 સોફ્ટવેર લોડ થાય છે. પરિણામ ખોટું હોઈ શકે છે. દવા કે માત્રા નક્કી કરવા નિષ્ણાતને પૂછો.
               </p>
               <p>
-                હવામાન માટે પસંદ કરેલા શહેરના અક્ષાંશ અને રેખાંશ Open-Meteoને મોકલાય છે. બજાર ભાવ રાજકોટ APMC
-                અને Keshod.in પરથી મળી રહે છે. જૂની માહિતી પર તારીખ તપાસો.
+                હવામાન માટે પસંદ કરેલા શહેરના અક્ષાંશ અને રેખાંશ Open-Meteoને મોકલાય છે. બજાર ભાવ રાજકોટ અને
+                જૂનાગઢ APMC તેમજ data.gov.inના AGMARKNET સંગ્રહમાંથી મળે છે. ભાવની તારીખ તપાસો.
               </p>
               <p>
                 શેરિંગ, કૉલ અને અવાજની સુવિધા તમારા ફોનની અલગ સેવાઓ દ્વારા ચાલે છે. એપમાં દેખાતી સૂચનાઓ ફોન
