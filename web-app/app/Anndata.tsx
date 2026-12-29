@@ -1,4 +1,5 @@
 "use client"
+import { phone } from "../lib/device"
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import {
   Home,
@@ -318,7 +319,22 @@ export default function Anndata() {
         "હું બજાર ભાવ, હવામાન, કામ, સ્કેન, પાક અને હિસાબ વિશે જવાબ આપી શકું છું. નીચેનો કોઈ પ્રશ્ન પસંદ કરો."
     setAnswer(a)
   }
+  useEffect(() => {
+    if (!phone) return
+    function heard(event: Event) {
+      setListening(false)
+      const text = (event as CustomEvent<string>).detail
+      if (text) ask(text)
+    }
+    window.addEventListener("annadata-speech", heard)
+    return () => window.removeEventListener("annadata-speech", heard)
+  })
   function listen() {
+    if (phone) {
+      setListening(true)
+      phone.listen()
+      return
+    }
     const win = window as any,
       Rec = win.SpeechRecognition || win.webkitSpeechRecognition
     if (!Rec) {
@@ -367,6 +383,7 @@ export default function Anndata() {
     )
   }
   function exportBook() {
+    if (phone) return phone.backup(JSON.stringify(book, null, 2))
     const a = document.createElement("a")
     a.href = URL.createObjectURL(new Blob([JSON.stringify(book, null, 2)], { type: "application/json" }))
     a.download = "annadata-" + now + ".json"
@@ -429,7 +446,9 @@ export default function Anndata() {
           <div className="warning">
             <TriangleAlert size={20} />
             {status === "error"
-              ? "ખાતાની માહિતી મળી નથી. ફરી સાઇન ઇન કરીને પેજ ખોલો."
+              ? phone
+                ? "ફોનમાં સાચવેલી નોંધો વાંચી શકાઈ નથી."
+                : "ખાતાની માહિતી મળી નથી. ફરી સાઇન ઇન કરીને પેજ ખોલો."
               : "નવી માહિતી મેળવવા પેજ ફરી ખોલો."}
             <button className="textbtn" onClick={() => location.reload()}>
               ફરી ખોલો
@@ -825,6 +844,12 @@ export default function Anndata() {
           <Screen title="વધુ">
             {widgets}
             <div className="panel more">
+              {phone && (
+                <button onClick={() => phone?.openWeb()}>
+                  મારી ખાનગી વેબ એપ ખોલો
+                  <ChevronRight />
+                </button>
+              )}
               {(["manage", "weather", "help", "scan", "farm", "market"] as Page[]).map((p) => (
                 <button key={p} onClick={() => go(p)}>
                   {sections[p]}
@@ -897,8 +922,9 @@ export default function Anndata() {
           ) : modal === "about" ? (
             <div className="about">
               <p>
-                આ તમારી ખાનગી “હું અન્નદાતા” એપ છે. ખેતર, હિસાબ, સંપર્કો, કામ અને સાચવેલા રિપોર્ટ તમારા ખાતા
-                માટે અલગ સંગ્રહાય છે.
+                {phone
+                  ? "પાક, ખર્ચ, સંપર્કો, કામ અને રિપોર્ટ આ ફોનમાં જ સંગ્રહાય છે. વેબ એપ સાથે આપમેળે જોડાતા નથી. એપ કાઢતાં પહેલાં નોંધોનો બૅકઅપ લો."
+                  : "આ તમારી ખાનગી “હું અન્નદાતા” એપ છે. ખેતર, હિસાબ, સંપર્કો, કામ અને સાચવેલા રિપોર્ટ તમારા ખાતા માટે અલગ સંગ્રહાય છે."}
               </p>
               <p>
                 પાકના ફોટા ઉપકરણ પર જ તપાસવામાં આવે છે. AI માટે એપમાંથી Sarox Plangton મોડેલ અને તેના માટેનું

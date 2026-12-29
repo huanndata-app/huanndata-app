@@ -2,6 +2,7 @@
 import { useState, useRef, useMemo, useEffect } from "react"
 import { initial, schema, today, weatherUrl, type Book, type Weather } from "./farm"
 import { mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
+import { phone, marketRequest } from "./device"
 import quotes from "./quotes.json"
 import history from "./history.json"
 import direct from "./yard-prices.json"
@@ -14,6 +15,15 @@ export function useBook() {
     pending = useRef(false)
   useEffect(() => {
     let mounted = true
+    if (phone) {
+      try {
+        setBook(schema.parse(JSON.parse(localStorage.getItem(key) || "null") || initial))
+        setStatus("local")
+      } catch {
+        setStatus("error")
+      }
+      return
+    }
     fetch("/api/book", { cache: "no-store", signal: AbortSignal.timeout(11000) })
       .then(async (r) => {
         if (!mounted) return
@@ -69,7 +79,11 @@ export function useBook() {
       return true
     } catch {
       setStatus(status)
-      alert("સાચવી શકાયું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયત્ન કરો.")
+      alert(
+        phone
+          ? "ફોનમાં નોંધ સાચવી શકાઈ નથી. ખાલી જગ્યા તપાસો અને બૅકઅપ લો."
+          : "સાચવી શકાયું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયત્ન કરો.",
+      )
       return false
     } finally {
       pending.current = false
@@ -100,7 +114,7 @@ export function useMarket(m: Market, nonce: number) {
     } catch {}
     setStore({ m, days: mergeDays(m, seed, saved) })
     setLoading(true)
-    fetch("/api/market?" + new URLSearchParams({ m, v: String(nonce) }), { signal: controller.signal })
+    marketRequest(new URLSearchParams({ m, v: String(nonce) }), controller.signal)
       .then(async (r) => {
         if (!r.ok) return
         const latest = await r.json()
@@ -133,7 +147,7 @@ export function useMarket(m: Market, nonce: number) {
       for (const day of targets) {
         if (controller.signal.aborted) return
         const q = new URLSearchParams({ m, date: day, v: String(nonce) })
-        const response = await fetch("/api/market?" + q, { signal: controller.signal })
+        const response = await marketRequest(q, controller.signal)
         if (!response.ok) break
         const data = await response.json()
         if (Array.isArray(data) && data[0]?.date === day) {
@@ -164,7 +178,9 @@ export function useForecast(city: string, nonce: number) {
       if (d?.daily?.time[0] === today()) setData({ weather: d, city, old: true })
     } catch {}
     async function read() {
-      for (const url of ["/api/weather?city=" + encodeURIComponent(city) + "&v=" + nonce, weatherUrl(city)]) {
+      for (const url of phone
+        ? [weatherUrl(city)]
+        : ["/api/weather?city=" + encodeURIComponent(city) + "&v=" + nonce, weatherUrl(city)]) {
         try {
           const r = await fetch(url, { signal: AbortSignal.timeout(6800), referrerPolicy: "no-referrer" })
           if (!r.ok) continue

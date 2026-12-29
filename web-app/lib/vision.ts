@@ -64,7 +64,7 @@ export const supported: Record<string, string> = {
   નાળિયેર: "coconut",
   કેપ્સિકમ: "pepper_bell",
 }
-const terms: Record<string, string> = {
+export const terms: Record<string, string> = {
   healthy: "સ્વસ્થ પાન જેવો દેખાવ",
   early_blight: "વહેલો સુકારો",
   late_blight: "પાછોતરો સુકારો",

@@ -1,4 +1,5 @@
 "use client"
+import { phone } from "../lib/device"
 import { useState, useRef } from "react"
 import {
   Camera,
@@ -41,6 +42,7 @@ export function ReportView({
     .join("\n")
   const images = photos.filter((p): p is Photo => !!p)
   async function share() {
+    if (phone) return phone.share(message, JSON.stringify(images.map((p) => p.url)))
     const files = images.map((photo, i) => {
       const data = atob(photo.url.split(",")[1])
       return new File([Uint8Array.from(data, (c) => c.charCodeAt(0))], "pak-" + (i + 1) + ".jpg", {
@@ -71,7 +73,17 @@ export function ReportView({
         {images.length > 0 && (
           <div className="thumbs">
             {images.map((p, i) => (
-              <a key={i} href={p.url} download={"pak-" + (i + 1) + ".jpg"}>
+              <a
+                key={i}
+                href={p.url}
+                onClick={(e) => {
+                  if (phone) {
+                    e.preventDefault()
+                    phone.savePhoto(p.url)
+                  }
+                }}
+                download={"pak-" + (i + 1) + ".jpg"}
+              >
                 <img src={p.url} alt={"પાક " + (i + 1)} />
                 <Download size={17} />
               </a>
@@ -349,7 +361,9 @@ export default function Scanner({
         </label>
         <p className="meta">
           {supported[crop]
-            ? "AI તપાસ માટે પહેલી વાર આશરે 30 MB ડાઉનલોડ થશે. બધા રોગો સામેલ નથી."
+            ? phone
+              ? "AI ફોનમાં જ ચાલે છે. ઇન્ટરનેટ વગર પણ પાન તપાસી શકો છો. બધા રોગો સામેલ નથી."
+              : "AI તપાસ માટે પહેલી વાર આશરે 30 MB ડાઉનલોડ થશે. બધા રોગો સામેલ નથી."
             : "આ પાક માટે AI ઉપલબ્ધ નથી. ફોટો અને વિગતો નિષ્ણાતને મોકલી શકો છો."}{" "}
           ફોટો ડેટાબેઝમાં સાચવાતો નથી.
         </p>

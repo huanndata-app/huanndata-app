@@ -1,0 +1,54 @@
+import { type Feed, stateRates, yardDay, yardLinks } from "./market"
+import { today } from "./farm"
+
+type Phone = {
+  backup(json: string): void
+  savePhoto(url: string): void
+  share(message: string, images: string): void
+  speak(text: string): void
+  listen(): void
+  openWeb(): void
+}
+declare global {
+  interface Window {
+    AnnadataAndroid?: Phone
+  }
+}
+export const phone =
+  typeof window !== "undefined" && window.location.origin === "https://appassets.androidplatform.net"
+    ? window.AnnadataAndroid
+    : undefined
+
+// The APK can retrieve a fixed set of public data feeds, without account cookies.
+async function read(path: string, signal: AbortSignal) {
+  const result = await fetch("/data/" + path, {
+    signal,
+    cache: "no-store",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  })
+  if (!result.ok) throw Error("Feed unavailable")
+  return result
+}
+export async function marketRequest(query: URLSearchParams, signal: AbortSignal) {
+  if (!phone) return fetch("/api/market?" + query, { signal })
+  const m = query.get("m") || "",
+    day = query.get("date"),
+    checked = today()
+  if (day && Object.hasOwn(yardLinks, m)) {
+    const data =
+      m === "રાજકોટ"
+        ? await (await read("rajkot/" + day, signal)).json()
+        : await Promise.all(
+            [1, 2, 3].map(async (group) => (await read("junagadh/" + day + "/" + group, signal)).text()),
+          )
+    const result = yardDay(m, day, checked, data)
+    return new Response(JSON.stringify(result ? [result] : []))
+  }
+  const pull = async (path: string) => (await read(path, signal)).json() as Promise<Feed>
+  const [latest, history] = await Promise.all([
+    pull("states").catch(() => null),
+    pull("history").catch(() => null),
+  ])
+  return new Response(JSON.stringify(stateRates(m, latest, history, checked)))
+}

@@ -1,4 +1,5 @@
 "use client"
+import { phone } from "../lib/device"
 import { useState } from "react"
 import {
   CloudSun,
@@ -86,6 +87,7 @@ export function Speak({ text }: { text: string }) {
   )
 }
 export function speak(text: string) {
+  if (phone) return phone.speak(text)
   if (!window.speechSynthesis) {
     alert("આ ફોનમાં અવાજની સુવિધા ઉપલબ્ધ નથી.")
     return

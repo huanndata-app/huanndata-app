@@ -1,4 +1,5 @@
 "use client"
+import { phone } from "../lib/device"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Download, Upload, Boxes, Plus, Trash2, CalendarDays, UserRound, FileText, Check } from "lucide-react"
 import { schema, uid, type Book } from "../lib/farm"
@@ -160,6 +161,12 @@ export default function Manage({ book, save, ready, backup, edit, tasks }: Props
           <FileText />
           મારી નોંધોનો બૅકઅપ
         </h2>
+        {phone && (
+          <p className="meta">
+            નોંધો આ ફોનમાં જ રહે છે. વેબ એપની નોંધો લાવવા ત્યાંથી બૅકઅપ ડાઉનલોડ કરો અને અહીં “પાછી મેળવો”
+            દબાવો. એપ કાઢતાં પહેલાં નકલ સાચવો.
+          </p>
+        )}
         <p className="meta">
           JSON ફાઇલમાં સંપર્કો અને હિસાબ સહિત બધી નોંધો હશે. તેને ખાનગી રાખો. ફોટા સામેલ નથી.
         </p>

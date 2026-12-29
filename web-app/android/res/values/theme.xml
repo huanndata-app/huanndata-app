@@ -1,0 +1,10 @@
+<resources>
+ <style name="FarmTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+   <item name="android:windowBackground">#F6F8F4</item>
+   <item name="android:colorAccent">#176041</item>
+   <item name="android:windowLightStatusBar">true</item>
+   <item name="android:statusBarColor">#FFFFFF</item>
+   <item name="android:navigationBarColor">#143E29</item>
+   <item name="android:windowActionModeOverlay">true</item>
+ </style>
+</resources>

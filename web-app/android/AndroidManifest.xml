@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="in.huannadata.khedut" android:versionName="1.0.0" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+  <application android:label="હું અન્નદાતા" android:icon="@mipmap/annadata"
+      android:roundIcon="@mipmap/annadata" android:theme="@style/FarmTheme"
+      android:usesCleartextTraffic="false" android:allowBackup="false"
+      android:fullBackupContent="false" android:enableOnBackInvokedCallback="true"
+      android:supportsRtl="false" android:hardwareAccelerated="true">
+    <activity android:name="app.annadata.QuickActivity" android:exported="true"
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <activity android:name="app.annadata.MainActivity" android:exported="false"
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|uiMode"/>
+    <provider android:name="app.annadata.Photos" android:exported="false"
+        android:authorities="in.huannadata.khedut.photos" android:grantUriPermissions="true"/>
+  </application>
+</manifest>
