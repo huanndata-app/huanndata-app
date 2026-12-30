@@ -61,7 +61,7 @@ final class Leaf {
             throw new IllegalArgumentException();
     }
 
-    static String identify(Context c,Bitmap image,String crop,JSONObject config) throws Exception {
+    static float[] scores(Context c,Bitmap image) throws Exception {
         JSONObject meta=new JSONObject(new String(asset(c,"site/models/labels.json"),"UTF-8"));
         JSONObject prep=meta.getJSONObject("preprocessing");
         int size=prep.getInt("crop_size"), resize=prep.getInt("resize_size");
@@ -92,7 +92,7 @@ final class Leaf {
             for(int k=0;k<3;k++)inputs[k*n+i]=(float)((((p>>(16-8*k))&255)/255.0-mean[k])/sd[k]);
         }
         if(light<35*3L*n || light>230*3L*n || color<0.06*n)
-            return "પ્રકાશ અથવા પાનનો ભાગ પૂરતો નથી. કુદરતી પ્રકાશમાં નજીકથી ફરી ફોટો લો.";
+            return null;
         OrtEnvironment env=OrtEnvironment.getEnvironment();
         try(OrtSession.SessionOptions opt=new OrtSession.SessionOptions()){
             opt.setIntraOpNumThreads(2);
@@ -101,12 +101,14 @@ final class Leaf {
                 OnnxTensor tensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(inputs),new long[]{1,3,size,size});
                 OrtSession.Result result=model.run(Collections.singletonMap("input",tensor))){
                 float[][] output=(float[][])result.get("logits").get().getValue();
-                return classify(output[0],crop,config,meta);
+                return output[0];
             }
         }
     }
 
-    private static String classify(float[] values,String crop,JSONObject config,JSONObject meta) throws Exception {
+    static String classify(Context context,float[] values,String crop,JSONObject config) throws Exception {
+        if(values==null)return "પ્રકાશ અથવા પાનનો ભાગ પૂરતો નથી. કુદરતી પ્રકાશમાં નજીકથી ફરી ફોટો લો.";
+        JSONObject meta=new JSONObject(new String(asset(context,"site/models/labels.json"),"UTF-8"));
         String unsure="પસંદ કરેલા પાક સાથે વિશ્વસનીય મેળ મળ્યો નથી. સાદી પૃષ્ઠભૂમિ સામે એક પાનનો ફોટો ફરી લો.";
         JSONArray labels=meta.getJSONArray("labels"), exclude=meta.getJSONArray("restrict");
         if(values.length!=labels.length())return unsure;

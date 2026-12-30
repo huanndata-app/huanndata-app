@@ -2,6 +2,8 @@ import { type Feed, stateRates, yardDay, yardLinks } from "./market"
 import { today } from "./farm"
 
 type Phone = {
+  selectedMarket?(): string
+  selectMarket?(yard: string): void
   backup(json: string): void
   savePhoto(url: string): void
   share(message: string, images: string): void

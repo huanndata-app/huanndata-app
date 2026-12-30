@@ -54,12 +54,17 @@ public final class MainActivity extends Activity {
         Photos.clearOld(this);
         FrameLayout frame=new FrameLayout(this);
         frame.setBackgroundColor(Color.WHITE);
-        web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(246,248,244));
-        frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
         setContentView(frame);
         if(Build.VERSION.SDK_INT>=30) configureInsets(frame);
         if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
+        try {
+            web=new WebView(this);
+        }catch(RuntimeException | LinkageError unavailable){
+            showRecovery(frame);
+            return;
+        }
+        web.setBackgroundColor(Color.rgb(246,248,244));
+        frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -92,6 +97,9 @@ public final class MainActivity extends Activity {
         frame.removeView(failed);
         failed.destroy();
         web=null;
+        showRecovery(frame);
+    }
+    private void showRecovery(FrameLayout frame){
         if(isFinishing() || isDestroyed())return;
 
         android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
@@ -135,7 +143,7 @@ public final class MainActivity extends Activity {
         if(web==null){finish();return;}
         web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open] button.circle')||document.querySelector('.scrim .sheet .primary');if(d){d.click();return true;}return false})()",closed->{
             if("true".equals(closed)||isFinishing())return;
-            if(web!=null && web.canGoBack())web.goBack();else moveTaskToBack(true);
+            if(web!=null && web.canGoBack())web.goBack();else finish();
         });
     }
     private void toast(String message){
@@ -227,6 +235,13 @@ public final class MainActivity extends Activity {
     }
     // Exposed only on the local, script-restricted app origin. No generic file or network APIs.
     public final class Phone {
+        @JavascriptInterface public String selectedMarket(){
+            return getSharedPreferences(QuickActivity.PREFERENCES,0).getString("yard","");
+        }
+        @JavascriptInterface public void selectMarket(String yard){
+            if(yard!=null && !yard.isEmpty() && yard.length()<=120)
+                getSharedPreferences(QuickActivity.PREFERENCES,0).edit().putString("yard",yard).apply();
+        }
         @JavascriptInterface public void backup(String text){
             try{
                 if(text==null||text.length()>3000000)throw new IllegalArgumentException();

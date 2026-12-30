@@ -1,7 +1,7 @@
 "use client"
 import { useState, useRef, useMemo, useEffect } from "react"
 import { initial, schema, today, weatherUrl, type Book, type Weather } from "./farm"
-import { mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
+import { markets, mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
 import { phone, marketRequest } from "./device"
 import quotes from "./quotes.json"
 import history from "./history.json"
@@ -17,7 +17,9 @@ export function useBook() {
     let mounted = true
     if (phone) {
       try {
-        setBook(schema.parse(JSON.parse(localStorage.getItem(key) || "null") || initial))
+        const saved = schema.parse(JSON.parse(localStorage.getItem(key) || "null") || initial)
+        const yard = phone.selectedMarket?.()
+        setBook(yard && markets.includes(yard) ? { ...saved, market: yard } : saved)
         setStatus("local")
       } catch {
         setStatus("error")
@@ -59,6 +61,7 @@ export function useBook() {
     try {
       if (status === "local") {
         localStorage.setItem(key, JSON.stringify(next))
+        if (phone && next.market !== book.market) phone.selectMarket?.(next.market)
       } else {
         const response = await fetch("/api/book", {
           method: "PUT",

@@ -39,7 +39,10 @@ public final class QuickActivity extends Activity {
     private Spinner yard,day,crop;
     private TextView caption,summary;
     private ListView list;
-    private JSONArray days,newRows;
+    private JSONArray days;
+    // Only the current photo's scores, in memory. Always recheck the selected crop.
+    private float[] lastScores;
+    static final String PREFERENCES="annadata_markets";
     private ImageView preview;
     private Bitmap picture;
     private Uri camera;
@@ -121,6 +124,8 @@ public final class QuickActivity extends Activity {
         setContentView(root);
         LinearLayout header=box(true);
         ImageView logo=new ImageView(this);
+        logo.setBackground(card(WHITE,100));
+        logo.setClipToOutline(true);
         logo.setImageResource(getResources().getIdentifier("farm_mark","drawable",getPackageName()));
         header.addView(logo,dp(43),dp(43));
         flex(header,label("હું અન્નદાતા",19,GREEN,true),1,8);
@@ -163,7 +168,7 @@ public final class QuickActivity extends Activity {
         JSONArray markets=config.getJSONArray("markets");
         for(int i=0;i<markets.length();i++)names.add(markets.getString(i));
         options(yard,names);
-        int first=names.indexOf(getPreferences(0).getString("yard","જૂનાગઢ"));
+        int first=names.indexOf(getSharedPreferences(PREFERENCES,0).getString("yard",getPreferences(0).getString("yard","જૂનાગઢ")));
         yard.setSelection(Math.max(0,first));
         caption=label("",14,GREEN,true);caption.setTag("unit");
         add(content,caption,12);
@@ -180,6 +185,17 @@ public final class QuickActivity extends Activity {
         setYard(Math.max(first,0));
         return content;
     }
+    @Override protected void onResume(){
+        super.onResume();
+        if(yard==null||yard.getAdapter()==null)return;
+        String selected=getSharedPreferences(PREFERENCES,0).getString("yard","");
+        for(int i=0;i<yard.getCount();i++){
+            if(selected.equals(yard.getItemAtPosition(i))){
+                if(loaded!=i){yard.setSelection(i);setYard(i);}
+                break;
+            }
+        }
+    }
     private void setYard(int index){
         if(loaded==index)return;
         try{
@@ -190,18 +206,17 @@ public final class QuickActivity extends Activity {
                 dates.add(d.substring(8)+"-"+d.substring(5,7)+"-"+d.substring(0,4));
             }
             loaded=index;
-            getPreferences(0).edit().putString("yard",yard.getItemAtPosition(index).toString()).apply();
+            getSharedPreferences(PREFERENCES,0).edit().putString("yard",yard.getItemAtPosition(index).toString()).apply();
             options(day,dates);day.setSelection(0);setDay(0);
         }catch(Exception e){list.setAdapter(null);caption.setText("ભાવ મળ્યા નથી");}
     }
     private void setDay(int index){
         try{
             JSONObject info=days.getJSONObject(index);
-            newRows=info.getJSONArray("rows");
-            final JSONArray rows=newRows;
+            final JSONArray rows=info.getJSONArray("rows");
             boolean range=rows.optJSONArray(0).length()==3;
             caption.setText("પ્રતિ 20 કિલો  ·  સંગ્રહિત "+(range?"ભાવ":"પ્રચલિત ભાવ")+"  ·  "+rows.length());
-            final NumberFormat format=NumberFormat.getNumberInstance(new Locale("en","IN"));
+            final NumberFormat format=NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"));
             list.setAdapter(new BaseAdapter(){
                 public int getCount(){return rows.length();}
                 public long getItemId(int i){return i;}
@@ -292,6 +307,9 @@ public final class QuickActivity extends Activity {
         }
         final File temp=temporary;
         final Uri uri=picked;
+        picture=null;
+        lastScores=null;
+        preview.setImageDrawable(null);
         busy(true);summary.setText("ફોટો તૈયાર થાય છે…");
         worker.execute(()->{
             try{
@@ -309,14 +327,19 @@ public final class QuickActivity extends Activity {
     }
     private void analyze(){
         if(picture==null){summary.setText("પહેલાં પાનનો ફોટો પસંદ કરો.");return;}
+        final Bitmap image=picture;
+        final float[] previous=lastScores;
         final String kind=config.optJSONArray("crops").optJSONArray(crop.getSelectedItemPosition()).optString(1);
         busy(true);summary.setText("AI પાન તપાસી રહ્યું છે…");
         scanner.post(()->scanner.fullScroll(View.FOCUS_DOWN));
         worker.execute(()->{
             try{
-                String report=Leaf.identify(this,picture,kind,config);
+                float[] values=previous==null ? Leaf.scores(this,image) : previous;
+                String report=Leaf.classify(this,values,kind,config);
                 runOnUiThread(()->{
                     if(isDestroyed())return;
+                    if(picture!=image)return;
+                    lastScores=values;
                     busy(false);summary.setText(report);
                     scanner.post(()->scanner.fullScroll(View.FOCUS_DOWN));
                 });
