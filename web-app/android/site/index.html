@@ -5,10 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#164e37">
   <title>હું અન્નદાતા</title>
+  <style>
+    @supports not (width: min(50vw, 420px)) {
+      body .sheet { width: 94vw; max-width: 510px }
+      body .hero h1 { font-size: 1.45rem }
+    }
+    @supports not (height: 90dvh) {
+      body .sheet { max-height: 90vh }
+    }
+    @supports not (inset: 0) {
+      body .scene, body .scrim { top: 0; left: 0; right: 0; bottom: 0 }
+      body .sunball { height: 56px; width: 56px }
+      body .actions > * { margin: 3px 4px 3px 0 }
+      body .headIcons > * + * { margin-left: 8px }
+    }
+  </style>
 </head>
 <body style="margin:0;background:#f6f8f4">
   <div id="root"><div style="text-align:center;margin:22vh 22px;color:#164e37">
-    <img src="/icon-192.png" width="112" height="112" alt="">
+    <img src="/icon-192.png" width="112" height="112" style="border-radius:50%" alt="">
     <h2>હું અન્નદાતા</h2>
     <p id="starting">તમારું ખેતર ખૂલી રહ્યું છે…</p>
   </div></div>

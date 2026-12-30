@@ -15,8 +15,8 @@ await build({
   build: {
     outDir: to,
     emptyOutDir: true,
-    target: "chrome96",
-    cssTarget: "chrome96",
+    target: "chrome74",
+    cssTarget: "chrome74",
     modulePreload: false,
     chunkSizeWarningLimit: 1100,
   },

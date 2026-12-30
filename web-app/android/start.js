@@ -26,3 +26,13 @@ if (!AbortSignal.timeout)
     }, ms)
     return c.signal
   }
+
+if (!Promise.allSettled)
+  Promise.allSettled = function (values) {
+    return Promise.all(Array.from(values, function (value) {
+      return Promise.resolve(value).then(
+        function (v) { return { status: "fulfilled", value: v } },
+        function (e) { return { status: "rejected", reason: e } }
+      )
+    }))
+  }

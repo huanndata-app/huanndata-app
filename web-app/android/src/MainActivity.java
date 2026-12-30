@@ -235,6 +235,28 @@ public final class MainActivity extends Activity {
     }
     // Exposed only on the local, script-restricted app origin. No generic file or network APIs.
     public final class Phone {
+        // The dashboard uses Android inference too, even without WebAssembly SIMD.
+        @JavascriptInterface public void inspectLeaf(String request,String url,String crop){
+            if(request==null||!request.matches("[a-zA-Z0-9-]{1,48}")||io.isShutdown())return;
+            io.execute(()->{
+                String report;
+                try{
+                    byte[] data=jpeg(url);
+                    android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                    options.inJustDecodeBounds=true;
+                    android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);
+                    if(options.outWidth<1||options.outHeight<1||options.outHeight>1100||options.outWidth>1100)
+                        throw new IllegalArgumentException();
+                    android.graphics.Bitmap image=android.graphics.BitmapFactory.decodeByteArray(data,0,data.length);
+                    JSONObject config=new JSONObject(new String(Leaf.asset(MainActivity.this,"native.json"),StandardCharsets.UTF_8));
+                    report=Leaf.classify(MainActivity.this,Leaf.scores(MainActivity.this,image),crop,config);
+                }catch(Exception|LinkageError|OutOfMemoryError e){
+                    report="AI તપાસ પૂરી થઈ નથી. મુખ્ય સ્ક્રીન પર પાન તપાસો ખોલીને ફરી પ્રયત્ન કરો.";
+                }
+                String script="window.dispatchEvent(new CustomEvent('leaf-"+request+"',{detail:"+JSONObject.quote(report)+"}))";
+                runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript(script,null);});
+            });
+        }
         @JavascriptInterface public String selectedMarket(){
             return getSharedPreferences(QuickActivity.PREFERENCES,0).getString("yard","");
         }

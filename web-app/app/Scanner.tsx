@@ -1,5 +1,5 @@
 "use client"
-import { phone } from "../lib/device"
+import { phone, phoneScan } from "../lib/device"
 import { useState, useRef } from "react"
 import {
   Camera,
@@ -203,7 +203,7 @@ export default function Scanner({
     try {
       const result =
         ai && photos[0]
-          ? await analyze(first.url, crop, s)
+          ? await (phoneScan(first.url, supported[crop]) ?? analyze(first.url, crop, s))
           : photos[0]
             ? "ફક્ત ફોટાની નોંધ. AI તપાસ કરી નથી."
             : "AI તપાસ માટે પાનનો નજીકથી લીધેલો ફોટો જરૂરી છે."
