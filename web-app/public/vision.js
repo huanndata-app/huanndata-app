@@ -1,5 +1,5 @@
 import * as ort from "./models/ort.wasm.min.mjs"
-import { classify } from "./scores.mjs"
+import { inspectLeaf } from "./scores.mjs"
 ort.env.wasm.numThreads = 1
 ort.env.wasm.wasmPaths = new URL("./models/", self.location.href).href
 async function get(path) {
@@ -9,10 +9,11 @@ async function get(path) {
 }
 self.onmessage = async ({ data }) => {
   try {
-    const [meta, weights, image] = await Promise.all([
+    const [field, meta, weights, image] = await Promise.all([
+      get("field.json").then((r) => r.json()),
       get("labels.json").then((r) => r.json()),
       get("sarox-v2.onnx").then((r) => r.arrayBuffer()),
-      createImageBitmap(data),
+      createImageBitmap(data.photo),
     ])
     const { crop_size: n, resize_size: r, mean, std } = meta.preprocessing
     const canvas = new OffscreenCanvas(n, n)
@@ -30,7 +31,7 @@ self.onmessage = async ({ data }) => {
       executionProviders: ["wasm"],
     })
     const result = await session.run({ input: new ort.Tensor("float32", raw, [1, 3, n, n]) })
-    self.postMessage(classify(result.logits.data, meta))
+    self.postMessage(inspectLeaf(result,meta,field,data.crop))
   } catch {
     self.postMessage(null)
   }

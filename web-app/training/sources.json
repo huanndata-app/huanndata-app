@@ -1,0 +1,18 @@
+{
+  "onion": {
+    "url": "https://huggingface.co/datasets/Project-AgML/COLD_onion_leaf_disease_classification/resolve/72774f4bbb98b550d9f3be8c0d0e1e3d4e435fba/raw/train-00000-of-00001.parquet",
+    "sha256": "37a5646dad707ff853fc99d659764c0d4deae9d5dfd7db5cd0eebb18ef2154ed"
+  },
+  "castor": {
+    "url": "https://huggingface.co/datasets/InriaXagriscienceFM/castor_bean_castor_leaf_disease_north_gujara_classification/resolve/deb4a8e71855e1503b00b1937545e7468cb558f1/data/train-00000-of-00001.parquet",
+    "sha256": "f6f86e2570507efaeb2003c3060f8a2b2831c84f81745fa1339399cd322a736e"
+  },
+  "cotton2": {
+    "url": "https://huggingface.co/datasets/Project-AgML/cotton_leaf_disease_classification_bangladesh_2/resolve/514e78b8fcbdaee97bd134c81d798c613fd8c556/raw/train-00000-of-00001.parquet",
+    "sha256": "ab43f76965bd7e4e437ebc52d7dff0c2f04175ecf778e5a971d62742308569a3"
+  },
+  "millet": {
+    "url": "https://huggingface.co/datasets/InriaXagriscienceFM/pearl_millet_millet_crop_health_kaggle_classification/resolve/5ca273232916cb37ef08eba02d08529df0ba3d82/data/train-00000-of-00001.parquet",
+    "sha256": "34e97b3cfbcf6420d2bb888d92dba04c6253855002acd8515339c3f8d2d3a020"
+  }
+}

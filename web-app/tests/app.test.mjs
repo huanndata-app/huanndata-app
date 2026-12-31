@@ -112,9 +112,10 @@ test("photo statistics and poor-light warning", () => {
   assert.match(prediction(undefined, "કપાસ", { light: 5, green: 5, brown: 30, yellow: 20 }), /પ્રકાશ/)
 })
 test("every enabled crop has leaf labels in the bundled model", () => {
+  const field=JSON.parse(readFileSync("public/models/field.json","utf8"))
   for (const name of Object.values(supported))
     assert.ok(
-      labels.labels.some((label) => label.startsWith(name + "|leaf|")),
+      [...labels.labels,...field.enabled.map(i=>field.labels[i])].some((label) => label.startsWith(name + "|leaf|")),
       name,
     )
 })

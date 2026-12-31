@@ -61,6 +61,11 @@ final class DisplayPrefs {
     }
     String tr(String s){
         if(words.has(s))return exact(s);
+        String prefix="પ્રાયોગિક AI · સંભવિત મેળ – ";
+        if(s.startsWith(prefix)){
+            String term=s.substring(prefix.length()).split("\n",2)[0];
+            return exact(prefix.trim())+" "+exact(term)+"\n"+exact("આ અંતિમ નિદાન નથી.");
+        }
         if(s.startsWith("AI મુજબ સંભવિત મેળ – ") && s.contains("\nમોડેલ સ્કોર ")){
             String[] parts=s.substring("AI મુજબ સંભવિત મેળ – ".length()).split("\nમોડેલ સ્કોર ",2);
             return exact("AI મુજબ સંભવિત મેળ –")+" "+exact(parts[0])+"\n"+exact("મોડેલ સ્કોર")+" "+

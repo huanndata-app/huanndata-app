@@ -1,6 +1,27 @@
 Sarox Plangton 2.0 by sarang-sketch, Apache 2.0.
 https://huggingface.co/sarang-sketch/sarox-agriDetect/tree/de3c41680441e3a4ba2be7398a338a87fc976e16
-sarox-v2.onnx is model.onnx without modification. labels.json is a reduced and reorganized version of config.json.
+sarox-v2.onnx extends model.onnx with a Hu Annadata classifier and class similarity output. The original weights and logits are preserved. labels.json is a reduced and reorganized version of config.json.
 ONNX Runtime Web 1.22.0, Microsoft Corporation, MIT. Includes the WASM SIMD CPU runtime.
 https://github.com/microsoft/onnxruntime/tree/v1.22.0
 See LICENSE-Apache.txt and LICENSE-MIT.txt in this directory.
+
+Hu Annadata 1.3 experimental classifier. Training data credits (CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/ per the dataset cards).
+Images were cropped and normalized, labels grouped, and a linear classifier
+trained on extracted features. No training photos are included.
+
+Onion dataset (2024), Aishwarya M P and Padmanabha Reddy.
+https://doi.org/10.17632/7nxxn4gj5s.2
+Castor Leaf Disease Dataset (North Gujarat, India) (2026), Hitesh Sonara and Mitul Makwana.
+https://doi.org/10.17632/66ksdrcg9g.1
+SAR-CLD-2024 (2024), Prayma Bishshash, Md Asraful Sharker Nirob,
+Md. Habibur Shikder and Afjal Sarower.
+https://doi.org/10.17632/b3jy2p6k8w.2
+Millet Crop Health Classification (2025), RAJ SINGH365.
+https://www.kaggle.com/datasets/rajsingh365/millet-crop-healthyrustblast
+
+Dataset mirrors and revisions (AgML):
+https://huggingface.co/datasets/Project-AgML/COLD_onion_leaf_disease_classification/tree/72774f4bbb98b550d9f3be8c0d0e1e3d4e435fba
+https://huggingface.co/datasets/InriaXagriscienceFM/castor_bean_castor_leaf_disease_north_gujara_classification/tree/deb4a8e71855e1503b00b1937545e7468cb558f1
+https://huggingface.co/datasets/Project-AgML/cotton_leaf_disease_classification_bangladesh_2/tree/514e78b8fcbdaee97bd134c81d798c613fd8c556
+https://huggingface.co/datasets/InriaXagriscienceFM/pearl_millet_millet_crop_health_kaggle_classification/tree/5ca273232916cb37ef08eba02d08529df0ba3d82

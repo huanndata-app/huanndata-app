@@ -54,6 +54,9 @@ export const supported: Record<string, string> = {
   ઘઉં: "wheat",
   ડાંગર: "rice",
   કપાસ: "cotton",
+  એરંડા: "castor",
+  બાજરી: "pearl_millet",
+  ડુંગળી: "onion",
   દ્રાક્ષ: "grape",
   સોયાબીન: "soybean",
   કેળાં: "banana",
@@ -66,6 +69,14 @@ export const supported: Record<string, string> = {
 }
 export const terms: Record<string, string> = {
   healthy: "સ્વસ્થ પાન જેવો દેખાવ",
+  iris_yellow: "આઇરિસ યલો સ્પોટ જેવાં લક્ષણો",
+  leaf_spots_blight: "પાન પર ટપકાં અથવા સુકારા જેવાં લક્ષણો",
+  alternaria_blight: "અલ્ટરનેરિયા સુકારા જેવાં લક્ષણો",
+  hairy_caterpillar: "રૂંવાટીદાર ઇયળની અસર જેવાં લક્ષણો",
+  curl: "પાન વળી જવાનાં લક્ષણો",
+  herbicide_like: "નીંદણનાશકની અસર જેવાં લક્ષણો",
+  reddening: "પાનમાં લાલાશ",
+  variegation: "પાનમાં અસમાન રંગની છટા",
   early_blight: "વહેલો સુકારો",
   late_blight: "પાછોતરો સુકારો",
   bacterial_spot: "જીવાણુજન્ય ટપકાં",
@@ -126,7 +137,7 @@ export const terms: Record<string, string> = {
   ash_weevil: "રાખોડી સૂંઢિયાળો ભમરો",
   white_mold: "સફેદ ફૂગ",
 }
-export type ClassResult = { score: number; label: string }
+export type ClassResult = { score: number; label: string; field?: boolean }
 export const advice =
   "પાનની બંને બાજુ અને આખો છોડ તપાસો. દવા કે છંટકાવનો નિર્ણય લેતાં પહેલાં કૃષિ નિષ્ણાત પાસે ખાતરી કરાવો."
 export function prediction(top: ClassResult | undefined, crop: string, s: Stats) {
@@ -143,6 +154,8 @@ export function prediction(top: ClassResult | undefined, crop: string, s: Stats)
     top.score > 1
   )
     return "પસંદ કરેલા પાકના પાન સાથે વિશ્વસનીય મેળ મળ્યો નથી. સાદી પૃષ્ઠભૂમિ સામે પાનને મધ્યમાં રાખી ફરી પ્રયાસ કરો."
+  if (top.field && terms[symptom])
+    return "પ્રાયોગિક AI · સંભવિત મેળ – "+terms[symptom]+"\nઆ અંતિમ નિદાન નથી."
   return (
     "AI મુજબ સંભવિત મેળ – " +
     (terms[symptom] || symptom.replaceAll("_", " ")) +
@@ -172,6 +185,6 @@ export function analyze(url: string, crop: string, s: Stats): Promise<string> {
     worker.onmessage = (e) => finish(e.data)
     worker.onerror = () => finish()
     const binary = atob(url.split(",")[1])
-    worker.postMessage(new Blob([Uint8Array.from(binary, (c) => c.charCodeAt(0))], { type: "image/jpeg" }))
+    worker.postMessage({crop:supported[crop],photo:new Blob([Uint8Array.from(binary, (c) => c.charCodeAt(0))], { type: "image/jpeg" })})
   })
 }

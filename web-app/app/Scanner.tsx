@@ -98,6 +98,7 @@ export function ReportView({
           {noteOnly && <strong>{tr("AI તપાસ થઈ નથી")}</strong>}
           {summary}
         </div>
+        {report.summary.includes("પાનમાં લાલાશ") && <p>{tr("પાનનો રંગ બદલાયો હોય તો કારણની ખાતરી માટે નજીકથી બીજો ફોટો લો અને નિષ્ણાતને બતાવો.")}</p>}
         {!noteOnly && <p>{tr(advice)}</p>}
       </section>
       <section className="panel">
@@ -272,6 +273,11 @@ export default function Scanner({
             ))}
           </select>
         </label>
+        {["cotton","castor","onion","pearl_millet"].includes(supported[crop]) && ai &&
+          <div className="callout" role="status">
+            <strong>{tr("નવી પ્રાયોગિક તપાસ")} · {tr(crop)}</strong>
+            <div>{tr("એક જ પાન મધ્યમાં રાખો. મેળ ન મળે અથવા પરિણામ અસ્પષ્ટ હોય તો બીજો ફોટો લો.")}</div>
+          </div>}
         {!supported[crop] && <div role="status" className="callout noteOnly">
           <strong>{tr(crop)} · {tr("ફોટાની નોંધ")}</strong>
           {crop==="અન્ય" ? tr("પાકનું સાચું નામ પસંદ કરો. ‘અન્ય’ પરથી AI પાક કે રોગ ઓળખી શકતું નથી.") : tr(noAI)}

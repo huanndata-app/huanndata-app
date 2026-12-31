@@ -61,7 +61,7 @@ final class Leaf {
             throw new IllegalArgumentException();
     }
 
-    static float[] scores(Context c,Bitmap image) throws Exception {
+    static Scores scores(Context c,Bitmap image) throws Exception {
         JSONObject meta=new JSONObject(new String(asset(c,"site/models/labels.json"),"UTF-8"));
         JSONObject prep=meta.getJSONObject("preprocessing");
         int size=prep.getInt("crop_size"), resize=prep.getInt("resize_size");
@@ -101,15 +101,51 @@ final class Leaf {
                 OnnxTensor tensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(inputs),new long[]{1,3,size,size});
                 OrtSession.Result result=model.run(Collections.singletonMap("input",tensor))){
                 float[][] output=(float[][])result.get("logits").get().getValue();
-                return output[0];
+                float[][] field=(float[][])result.get("field").get().getValue();
+                return new Scores(output[0],field[0]);
             }
         }
     }
 
-    static String classify(Context context,float[] values,String crop,JSONObject config) throws Exception {
+    private static final String UNSURE="પસંદ કરેલા પાક સાથે વિશ્વસનીય મેળ મળ્યો નથી. સાદી પૃષ્ઠભૂમિ સામે એક પાનનો ફોટો ફરી લો.";
+    static final class Scores {
+        final float[] base, field;
+        Scores(float[] base, float[] field){ this.base=base; this.field=field; }
+    }
+    private static String fieldMatch(Context c,float[] values,String crop)throws Exception{
+        JSONObject meta=new JSONObject(new String(asset(c,"site/models/field.json"),"UTF-8"));
+        JSONArray labels=meta.getJSONArray("labels"), enabled=meta.getJSONArray("enabled");
+        int n=labels.length(), top=0;
+        if(values==null||values.length!=2*n)return null;
+        for(int i=0;i<2*n;i++){
+            if(!Float.isFinite(values[i]))return null;
+            if(i<n && values[i]>values[top])top=i;
+        }
+        boolean active=false;
+        for(int i=0;i<enabled.length();i++)if(enabled.getInt(i)==top)active=true;
+        if(!active||values[n+top]<meta.getJSONArray("similarity").getDouble(top))return null;
+        String label=labels.getString(top);
+        if(!label.startsWith(crop+"|leaf|"))return null;
+        double sum=0;
+        for(int j=0;j<n;j++)sum+=Math.exp((double)values[j]-values[top]);
+        return 1/sum>=meta.getDouble("minimum")?label.split("[|]")[2]:null;
+    }
+    static String classify(Context context,Scores scores,String crop,JSONObject config) throws Exception {
+        if(scores==null)return "પ્રકાશ અથવા પાનનો ભાગ પૂરતો નથી. કુદરતી પ્રકાશમાં નજીકથી ફરી ફોટો લો.";
+        boolean cotton="cotton".equals(crop);
+        boolean extended=cotton||"castor".equals(crop)||"onion".equals(crop)||"pearl_millet".equals(crop);
+        String base=(!extended||cotton)?original(context,scores.base,crop,config):UNSURE;
+        if(!extended)return base;
+        String extra=fieldMatch(context,scores.field,crop);
+        if(extra==null)return base;
+        String term=config.getJSONObject("terms").getString(extra);
+        if(cotton && !base.equals(UNSURE) && !base.startsWith("AI મુજબ સંભવિત મેળ – "+term+"\n"))return UNSURE;
+        return "પ્રાયોગિક AI · સંભવિત મેળ – "+term+"\nઆ અંતિમ નિદાન નથી.";
+    }
+    private static String original(Context context,float[] values,String crop,JSONObject config) throws Exception {
         if(values==null)return "પ્રકાશ અથવા પાનનો ભાગ પૂરતો નથી. કુદરતી પ્રકાશમાં નજીકથી ફરી ફોટો લો.";
         JSONObject meta=new JSONObject(new String(asset(context,"site/models/labels.json"),"UTF-8"));
-        String unsure="પસંદ કરેલા પાક સાથે વિશ્વસનીય મેળ મળ્યો નથી. સાદી પૃષ્ઠભૂમિ સામે એક પાનનો ફોટો ફરી લો.";
+        String unsure=UNSURE;
         JSONArray labels=meta.getJSONArray("labels"), exclude=meta.getJSONArray("restrict");
         if(values.length!=labels.length())return unsure;
         JSONObject calibration=meta.getJSONObject("calibration");

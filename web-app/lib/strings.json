@@ -878,5 +878,18 @@
   "બાકીના ભાવ": ["More prices","बाकी भाव"],
   "પાકનું સાચું નામ પસંદ કરો. ‘અન્ય’ પરથી AI પાક કે રોગ ઓળખી શકતું નથી.": ["Select the crop name. AI cannot identify the crop or its disease when Other is selected.","फसल का नाम चुनें। ‘अन्य’ चुनने पर AI फसल या रोग नहीं पहचान सकता।"],
   "આ પાક પસંદ કરીને જ તપાસો": ["Select this crop to check","जाँच के लिए यह फसल चुनें"],
-  "છોડો": ["Skip","छोड़ें"]
+  "છોડો": ["Skip","छोड़ें"],
+  "આઇરિસ યલો સ્પોટ જેવાં લક્ષણો": ["Iris yellow spot-like symptoms","आइरिस येलो स्पॉट जैसे लक्षण"],
+  "પાન પર ટપકાં અથવા સુકારા જેવાં લક્ષણો": ["Leaf spots or blight-like symptoms","पत्तों पर धब्बे या झुलसा जैसे लक्षण"],
+  "અલ્ટરનેરિયા સુકારા જેવાં લક્ષણો": ["Alternaria blight-like symptoms","अल्टरनेरिया झुलसा जैसे लक्षण"],
+  "રૂંવાટીદાર ઇયળની અસર જેવાં લક્ષણો": ["Signs resembling hairy caterpillar damage","रोएँदार इल्ली के नुकसान जैसे लक्षण"],
+  "પાન વળી જવાનાં લક્ષણો": ["Leaf curl symptoms","पत्ते मुड़ने के लक्षण"],
+  "નીંદણનાશકની અસર જેવાં લક્ષણો": ["Growth damage resembling herbicide injury","खरपतवारनाशक से नुकसान जैसे लक्षण"],
+  "પાનમાં લાલાશ": ["Leaf reddening","पत्तों में लालिमा"],
+  "પાનમાં અસમાન રંગની છટા": ["Leaf variegation","पत्तों में असमान रंग"],
+  "પ્રાયોગિક AI · સંભવિત મેળ –": ["Experimental AI · Possible match –","प्रायोगिक AI · संभावित मिलान –"],
+  "આ અંતિમ નિદાન નથી.": ["This is not a confirmed diagnosis.","यह पक्का निदान नहीं है।"],
+  "નવી પ્રાયોગિક તપાસ": ["New experimental checks","नई प्रायोगिक जाँच"],
+  "પાનનો રંગ બદલાયો હોય તો કારણની ખાતરી માટે નજીકથી બીજો ફોટો લો અને નિષ્ણાતને બતાવો.": ["If leaf colour has changed, take a second close-up and ask an expert to confirm the cause.","पत्ते का रंग बदला हो तो पास से दूसरी फ़ोटो लेकर विशेषज्ञ से कारण की पुष्टि कराएँ।"],
+  "એક જ પાન મધ્યમાં રાખો. મેળ ન મળે અથવા પરિણામ અસ્પષ્ટ હોય તો બીજો ફોટો લો.": ["Centre a single leaf. If there is no match or the result is unclear, take another photo.","एक पत्ता बीच में रखें। मिलान न हो या नतीजा अस्पष्ट हो तो दूसरी फ़ोटो लें।"]
 }

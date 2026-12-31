@@ -41,7 +41,7 @@ public final class QuickActivity extends Activity {
     private ListView list;
     private JSONArray days;
     // Only the current photo's scores, in memory. Always recheck the selected crop.
-    private float[] lastScores;
+    private Leaf.Scores lastScores;
     static final String PREFERENCES="annadata_markets";
     private ImageView preview;
     private Bitmap picture;
@@ -305,6 +305,7 @@ public final class QuickActivity extends Activity {
         for(int i=0;i<crops.length();i++)names.add(crops.getJSONArray(i).getString(0));
         options(crop,names);
         add(page,crop,4);
+        add(page,label(display.tr("નવી પ્રાયોગિક તપાસ")+" · "+display.tr("કપાસ")+", "+display.tr("એરંડા")+", "+display.tr("ડુંગળી")+", "+display.tr("બાજરી"),13,MUTED,false),6);
         add(page,label("કુદરતી પ્રકાશમાં એક પાનનો નજીકથી સ્પષ્ટ ફોટો લો.",15,INK,false),12);
         preview=new ImageView(this);preview.setContentDescription(display.tr("પાનનો ફોટો"));
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackground(card(WHITE,14));
@@ -384,13 +385,13 @@ public final class QuickActivity extends Activity {
     private void analyze(){
         if(picture==null){showResult("પહેલાં પાનનો ફોટો પસંદ કરો.");return;}
         final Bitmap image=picture;
-        final float[] previous=lastScores;
+        final Leaf.Scores previous=lastScores;
         final String kind=config.optJSONArray("crops").optJSONArray(crop.getSelectedItemPosition()).optString(1);
         busy(true);showResult("AI પાન તપાસી રહ્યું છે…");
         scanner.post(()->scanner.fullScroll(View.FOCUS_DOWN));
         worker.execute(()->{
             try{
-                float[] values=previous==null ? Leaf.scores(this,image) : previous;
+                Leaf.Scores values=previous==null ? Leaf.scores(this,image) : previous;
                 String report=Leaf.classify(this,values,kind,config);
                 runOnUiThread(()->{
                     if(isDestroyed())return;

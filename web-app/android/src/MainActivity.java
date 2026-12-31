@@ -76,6 +76,10 @@ public final class MainActivity extends Activity {
             showRecovery(frame);
             return;
         }
+        // Older Chromium can abort inside the accelerated Skia glyph renderer.
+        android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
+        if(provider!=null && provider.versionName!=null && provider.versionName.matches("([0-6]?[0-9]|7[0-4])[.].*"))
+            web.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE,null);
         web.setBackgroundColor(display.background);
         frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings=web.getSettings();

@@ -45,6 +45,8 @@ export function reportText(saved:string,available:boolean){
   // Old versions appended pixel percentages, including on photos never analysed by AI.
   const text=saved.split("\n\nફોટામાં લીલો રંગ ")[0]
   if(!available)return tr(noAI)
+  const prefix="પ્રાયોગિક AI · સંભવિત મેળ – "
+  if(text.startsWith(prefix))return tr(prefix)+tr(text.slice(prefix.length).split("\n")[0])+"\n"+tr("આ અંતિમ નિદાન નથી.")
   if(!text.startsWith("AI મુજબ સંભવિત મેળ – "))return tr(text)
   const match=text.match(/^AI મુજબ સંભવિત મેળ – (.+?)(?: \(મોડેલ સ્કોર |\nમોડેલ સ્કોર )(\d+)%/)
   if(!match)return tr(text)

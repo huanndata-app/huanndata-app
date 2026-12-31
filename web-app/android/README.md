@@ -48,3 +48,9 @@ bash android/build.sh
 Use an external keystore with a private key under alias `annadata` or set `KEY_ALIAS`. The build reads the keystore password from the first line of the external file. Keep the same key and increase the manifest version code for upgrades. Signing files, the optional owner-only `APP_WEB_URL` value and APKs stay outside version control. The public source contains no owner session or farm data. The build checks model integrity, signs and verifies the APK, and prints its SHA-256 digest. Output is `android/build/Hu_Annadata.apk`.
 
 See the [web app documentation](../README.md) for data sources, software notices and AI limitations.
+
+## પાન તપાસો · AI
+
+પાક પસંદ કરો. કૅમેરાથી એક પાનનો સ્પષ્ટ ફોટો લો અથવા ગેલેરીમાંથી પસંદ કરો. પછી **પાન તપાસો** દબાવો. ફોટાની AI તપાસ ફોનમાં જ થાય છે. કપાસ, ડુંગળી, એરંડા અને બાજરી માટે નવી પ્રાયોગિક તપાસ ઉમેરવામાં આવી છે. મેળ ન મળે તો પાનને ફોટાની વચ્ચે રાખીને ફરી પ્રયાસ કરો. પરિણામને આધારે છંટકાવ કરતાં પહેલાં કૃષિ નિષ્ણાતની સલાહ લો.
+
+See [training details and limitations](../training/README.md).
