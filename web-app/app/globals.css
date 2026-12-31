@@ -1877,3 +1877,105 @@ footer small {
     grid-template-columns: 100%;
   }
 }
+
+/* The native preference is authoritative even on WebViews without prefers-color-scheme. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --green: #93e2b1;
+  --deep: #c3f0d4;
+  --ink: #edf6f1;
+  --muted: #b6ccbe;
+  --line: #385043;
+  --pale: #243f32;
+  --page: #101c17;
+  --card: #192d24;
+  --shadow: 0 3px 12px #0002;
+}
+[data-theme="dark"] header, [data-theme="dark"] nav.mobile,
+[data-theme="dark"] .panel, [data-theme="dark"] .quick button,
+[data-theme="dark"] .empty, [data-theme="dark"] .circle,
+[data-theme="dark"] .secondary, [data-theme="dark"] .chip,
+[data-theme="dark"] .sheet, [data-theme="dark"] .thumbs svg {
+  background-color: var(--card);
+}
+[data-theme="dark"] .brand, [data-theme="dark"] nav .selected,
+[data-theme="dark"] .avatar, [data-theme="dark"] .tabs button.on {
+  color: var(--green);
+}
+[data-theme="dark"] nav button, [data-theme="dark"] .picker,
+[data-theme="dark"] .tabs button { color: var(--muted); }
+[data-theme="dark"] .filters .search, [data-theme="dark"] input,
+[data-theme="dark"] select, [data-theme="dark"] textarea,
+[data-theme="dark"] .yardSelect .picker, [data-theme="dark"] .tabs {
+  color: var(--ink);
+  background-color: var(--page);
+  border-color: var(--line);
+}
+[data-theme="dark"] .viewfinder { background: var(--page); border-color: var(--line); }
+[data-theme="dark"] .ledger, [data-theme="dark"] .callout,
+[data-theme="dark"] .avatar, [data-theme="dark"] .chip.chosen,
+[data-theme="dark"] .homeCrops .outline, [data-theme="dark"] .tablehead,
+[data-theme="dark"] .tabs button.on, [data-theme="dark"] nav.desktop .selected,
+[data-theme="dark"] nav.desktop button:hover { background: var(--pale); }
+[data-theme="dark"] .primary, [data-theme="dark"] .yardDays [aria-pressed="true"] {
+  color: #103922;
+  background: var(--green);
+}
+[data-theme="dark"] .chip, [data-theme="dark"] .secondary, [data-theme="dark"] .avatar,
+[data-theme="dark"] .rateLine { border-color:var(--line); }
+[data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: var(--muted); }
+[data-theme="dark"] .error, [data-theme="dark"] .danger { color: #ffa893; }
+[data-theme="dark"] .warning { color: #ffdfa1; background: #44381d; }
+[data-theme="dark"] nav.mobile .navscan span { border-color: var(--card); }
+[data-theme="dark"] .weather {
+  background: linear-gradient(145deg,#153745,#22516a);
+  border-color: #2f5361;
+}
+[data-theme="dark"] .weather h2, [data-theme="dark"] .weather .place,
+[data-theme="dark"] .weatherMain, [data-theme="dark"] .weatherMain small,
+[data-theme="dark"] .weatherStats b, [data-theme="dark"] .weatherStats small {
+  color: #effaff;
+}
+[data-theme="dark"] .weather h2 svg, [data-theme="dark"] .weather .textbtn,
+[data-theme="dark"] .weatherStats > div { color: #a3dcff; }
+[data-theme="dark"] .weatherStats {background: #102734ed}
+[data-theme="dark"] .scene {opacity: .55}
+[data-theme="dark"] .cropIcon { mix-blend-mode: normal; border-radius: 50%; }
+[data-theme="dark"] .cropIcon, [data-theme="dark"] .brand img {background-color:#f3f8f5}
+[data-theme="dark"] .noteOnly { background: #3f3520; color: #ffe4ab; }
+.noteOnly { background: #fff6df; color:#604207; }
+.noteOnly strong { display:block; margin-bottom:6px; }
+.brand { white-space: normal; text-align: left; line-height: 1.24; }
+.headIcons { flex-wrap: nowrap; flex-shrink: 0; }
+.rateLine .itemname { overflow-wrap: anywhere; }
+@media (max-width: 460px) {
+  .headIcons { gap: 5px; }
+  .headIcons .circle { width: 39px; height: 39px; }
+  .brand { font-size: 1.12rem; gap: 6px; }
+  .brand img { width: 36px; height: 36px; }
+  .bar { gap: 6px; }
+  nav.mobile button { font-size: .8rem; line-height: 1.25; }
+  .tabs button { padding-inline: 6px; }
+  .quick button, .row h2, .panel, .field, .grow { min-width: 0; }
+  .filters .search { min-width: 125px; }
+}
+
+.yardScope, .yardScope label, .priorityElse {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.yardScope { flex-wrap:wrap; font-size:.93rem; color:var(--green); }
+.yardScope label { font-size:.9rem; color:var(--ink); min-height:42px; }
+.yardHint { margin:8px 0; font-size:.84rem; line-height:1.55; color:var(--muted); }
+.priorityElse {
+  gap:12px;
+  padding:12px;
+  background:var(--pale);
+  border-bottom:1px solid var(--line);
+  font-size:.96rem;
+}
+.priorityElse > div:last-child { text-align:right; flex-shrink:0; max-width:53%; }
+.priorityElse b { color:var(--green); }
+.priorityElse small { display:block; font-size:.83rem; color:var(--muted); }

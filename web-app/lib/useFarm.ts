@@ -1,7 +1,8 @@
 "use client"
+import { tr } from "./display"
 import { useState, useRef, useMemo, useEffect } from "react"
 import { initial, schema, today, weatherUrl, type Book, type Weather } from "./farm"
-import { markets, mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
+import { archiveIndex, type CropIndex, markets, mergeDays, stateRates, onDay, yardLinks, type Rates, type Market } from "./market"
 import { phone, marketRequest } from "./device"
 import quotes from "./quotes.json"
 import history from "./history.json"
@@ -52,7 +53,7 @@ export function useBook() {
     if (pending.current || !["local", "server"].includes(status)) return false
     const parsed = schema.safeParse({ ...book, ...changes })
     if (!parsed.success) {
-      alert("માહિતી અથવા નોંધોની મર્યાદા તપાસો.")
+      alert(tr("માહિતી અથવા નોંધોની મર્યાદા તપાસો."))
       return false
     }
     const next = parsed.data
@@ -71,7 +72,7 @@ export function useBook() {
         })
         if (response.status === 409) {
           setStatus("conflict")
-          alert("બીજા ઉપકરણ પર ફેરફાર થયો છે. પેજ ફરી ખોલો.")
+          alert(tr("બીજા ઉપકરણ પર ફેરફાર થયો છે. પેજ ફરી ખોલો."))
           return false
         }
         if (!response.ok) throw Error()
@@ -84,8 +85,8 @@ export function useBook() {
       setStatus(status)
       alert(
         phone
-          ? "ફોનમાં નોંધ સાચવી શકાઈ નથી. ખાલી જગ્યા તપાસો અને બૅકઅપ લો."
-          : "સાચવી શકાયું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયત્ન કરો.",
+          ? tr("ફોનમાં નોંધ સાચવી શકાઈ નથી. ખાલી જગ્યા તપાસો અને બૅકઅપ લો.")
+          : tr("સાચવી શકાયું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયત્ન કરો."),
       )
       return false
     } finally {
@@ -93,6 +94,10 @@ export function useBook() {
     }
   }
   return { book, status, save }
+}
+let savedExamples: CropIndex | undefined
+export function localExamples() {
+  return savedExamples ??= archiveIndex(quotes,history,direct as unknown as Rates[],"2026-12-29")
 }
 export function useMarket(m: Market, nonce: number) {
   const [date, setDate] = useState("")

@@ -32,7 +32,7 @@ writeFileSync(
 )
 
 import { mkdirSync } from "node:fs"
-import { markets, mergeDays, stateRates } from "../lib/market.ts"
+import { markets, mergeDays, stateRates, archiveIndex, priceLines } from "../lib/market.ts"
 import { supported, terms, advice } from "../lib/vision.ts"
 import quotes from "../lib/quotes.json" with { type: "json" }
 import history from "../lib/history.json" with { type: "json" }
@@ -42,8 +42,9 @@ import direct from "../lib/yard-prices.json" with { type: "json" }
 const assets = resolve(home, "build/assets")
 mkdirSync(resolve(assets, "markets"), { recursive: true })
 writeFileSync(resolve(assets, "native.json"), JSON.stringify({ markets, crops: Object.entries(supported), terms, advice }))
+const examples = archiveIndex(quotes,history,direct,"2026-12-29")
 for (const [index, market] of markets.entries()) {
   const days = mergeDays(market, stateRates(market, quotes, history, "2026-12-29", true), direct)
   if (!days.length) throw Error("Missing market data for " + market)
-  writeFileSync(resolve(assets, "markets", index + ".json"), JSON.stringify(days))
+  writeFileSync(resolve(assets, "markets", index + ".json"), JSON.stringify(days.map(day=>({...day,lines:priceLines(day,examples)}))))
 }

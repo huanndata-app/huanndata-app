@@ -1,7 +1,9 @@
-import { type Feed, stateRates, yardDay, yardLinks } from "./market"
+import { type Feed, type CropIndex, archiveIndex, stateRates, yardDay, yardLinks } from "./market"
 import { today } from "./farm"
 
 type Phone = {
+  appearance?(): string
+  settings?(): void
   inspectLeaf?(id: string, jpeg: string, crop: string): void
   selectedMarket?(): string
   selectMarket?(yard: string): void
@@ -56,6 +58,7 @@ async function read(path: string, signal: AbortSignal) {
   if (!result.ok) throw Error("Feed unavailable")
   return result
 }
+export let liveExamples: CropIndex | undefined
 export async function marketRequest(query: URLSearchParams, signal: AbortSignal) {
   if (!phone) return fetch("/api/market?" + query, { signal })
   const m = query.get("m") || "",
@@ -76,5 +79,6 @@ export async function marketRequest(query: URLSearchParams, signal: AbortSignal)
     pull("states").catch(() => null),
     pull("history").catch(() => null),
   ])
+  if (!signal.aborted && latest) liveExamples = archiveIndex(latest, null, [], checked)
   return new Response(JSON.stringify(stateRates(m, latest, history, checked)))
 }

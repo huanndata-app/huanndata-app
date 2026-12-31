@@ -39,6 +39,19 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final int PICK=10, CAPTURE=11, SAVE=12, SPEECH=13;
     private static final int GRANTS=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private volatile DisplayPrefs display;
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);refreshDisplay();
+    }
+    private void refreshDisplay(){
+        display=new DisplayPrefs(this);display.applyBars();
+        if(speech!=null){speech.stop();speech.shutdown();speech=null;}
+        if(web!=null){
+            if(web.getParent() instanceof FrameLayout)((FrameLayout)web.getParent()).setBackgroundColor(display.background);
+            web.setBackgroundColor(display.background);
+            web.evaluateJavascript("window.dispatchEvent(new Event('displaychange'))",null);
+        }
+    }
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private Uri camera;
@@ -51,9 +64,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        Photos.clearOld(this);
+        refreshDisplay();Photos.clearOld(this);
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.WHITE);
+        frame.setBackgroundColor(display.background);
         setContentView(frame);
         if(Build.VERSION.SDK_INT>=30) configureInsets(frame);
         if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
@@ -63,7 +76,7 @@ public final class MainActivity extends Activity {
             showRecovery(frame);
             return;
         }
-        web.setBackgroundColor(Color.rgb(246,248,244));
+        web.setBackgroundColor(display.background);
         frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -108,22 +121,22 @@ public final class MainActivity extends Activity {
         int pad=(int)(24*getResources().getDisplayMetrics().density);
         panel.setPadding(pad,pad,pad,pad);
         android.widget.TextView message=new android.widget.TextView(this);
-        message.setText("હું અન્નદાતા\n\nએપની સ્ક્રીન બંધ થઈ ગઈ છે. ફરી ખોલો. જો આ ફરી થાય તો Play Storeમાંથી Android System WebView અને Chrome અપડેટ કરો.");
+        message.setText(display.tr("હું અન્નદાતા\n\nએપની સ્ક્રીન બંધ થઈ ગઈ છે. ફરી ખોલો. જો આ ફરી થાય તો Play Storeમાંથી Android System WebView અને Chrome અપડેટ કરો."));
         message.setGravity(android.view.Gravity.CENTER);
         message.setTextSize(18);
-        message.setTextColor(Color.rgb(22,78,55));
+        message.setTextColor(display.dark?0xffa2edbb:Color.rgb(22,78,55));
         message.setPadding(0,0,0,pad);
         panel.addView(message);
         android.widget.Button again=new android.widget.Button(this);
-        again.setText("ફરી ખોલો");
+        again.setText(display.tr("ફરી ખોલો"));
         again.setOnClickListener(v->recreate());
         panel.addView(again);
         android.widget.Button online=new android.widget.Button(this);
-        online.setText("મારી ખાનગી વેબ એપ ખોલો");
+        online.setText(display.tr("મારી ખાનગી વેબ એપ ખોલો"));
         online.setOnClickListener(v->new Phone().openWeb());
         panel.addView(online);
         android.widget.Button back=new android.widget.Button(this);
-        back.setText("ભાવ અને પાનની તપાસ પર પાછા જાઓ");
+        back.setText(display.tr("ભાવ અને પાનની તપાસ પર પાછા જાઓ"));
         back.setOnClickListener(v->finish());
         panel.addView(back);
         frame.addView(panel,new FrameLayout.LayoutParams(-1,-1));
@@ -131,7 +144,6 @@ public final class MainActivity extends Activity {
 
     private void configureInsets(View frame){
         getWindow().setDecorFitsSystemWindows(false);
-        if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(8|16,8|16);
         frame.setOnApplyWindowInsetsListener((v,window)->{
             Insets bars=window.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
@@ -147,7 +159,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void toast(String message){
-        runOnUiThread(()->Toast.makeText(this,message,Toast.LENGTH_SHORT).show());
+        runOnUiThread(()->Toast.makeText(this,display.tr(message),Toast.LENGTH_SHORT).show());
     }
     private void finishPicker(Uri u){
         ValueCallback<Uri[]> cb=chooser;
@@ -227,7 +239,7 @@ public final class MainActivity extends Activity {
             firstReading=text;
             speech=new TextToSpeech(this,status->{
                 if(speech==null)return;
-                canSpeak=status==TextToSpeech.SUCCESS && speech.setLanguage(Locale.forLanguageTag("gu-IN"))>=0;
+                canSpeak=status==TextToSpeech.SUCCESS && speech.setLanguage(Locale.forLanguageTag(display.lang+"-IN"))>=0;
                 read(firstReading);
             });
         }else if(!canSpeak || speech.speak(text,TextToSpeech.QUEUE_FLUSH,null,"farm")==TextToSpeech.ERROR)
@@ -235,6 +247,10 @@ public final class MainActivity extends Activity {
     }
     // Exposed only on the local, script-restricted app origin. No generic file or network APIs.
     public final class Phone {
+        @JavascriptInterface public String appearance(){return display.state();}
+        @JavascriptInterface public void settings(){
+            runOnUiThread(()->display.show(MainActivity.this::refreshDisplay));
+        }
         // The dashboard uses Android inference too, even without WebAssembly SIMD.
         @JavascriptInterface public void inspectLeaf(String request,String url,String crop){
             if(request==null||!request.matches("[a-zA-Z0-9-]{1,48}")||io.isShutdown())return;
@@ -301,7 +317,7 @@ public final class MainActivity extends Activity {
                     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 }
                 runOnUiThread(()->{
-                    try{startActivity(Intent.createChooser(send,"રિપોર્ટ મોકલો"));}
+                    try{startActivity(Intent.createChooser(send,display.tr("રિપોર્ટ મોકલો")));}
                     catch(ActivityNotFoundException e){toast("શેર કરવા માટે એપ મળી નથી.");}
                 });
             }catch(Exception e){toast("રિપોર્ટ શેર કરી શકાયો નથી.");}
@@ -313,8 +329,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{
                 Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"gu-IN");
-                i.putExtra(RecognizerIntent.EXTRA_PROMPT,"તમારો પ્રશ્ન પૂછો");
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,display.lang+"-IN");
+                i.putExtra(RecognizerIntent.EXTRA_PROMPT,display.tr("તમારો પ્રશ્ન પૂછો"));
                 try{startActivityForResult(i,SPEECH);}
                 catch(RuntimeException e){heard("");toast("અવાજની સેવા મળી નથી. પ્રશ્ન લખો.");}
             });

@@ -237,3 +237,82 @@ export function searchCrop(s: string) {
     .replace(/ટામેટાં?/g, "ટમેટા")
     .replace(/મગફળી ઝીણી/g, "મગફળી જીણી")
 }
+
+// A priority is a commodity, not a substring (e.g. cottonseed is not cotton).
+export const mainCrops = [
+  "કપાસ", "મગફળી", "જીરું", "ધાણા", "એરંડા", "તલ", "સોયાબીન",
+  "ઘઉં", "બાજરી", "તુવેર", "મગ", "ડુંગળી", "લસણ", "અડદ",
+]
+const cropAliases = [
+  "kapas cotton kapash", "mangfali magfali magfadi mungfali sing groundnut peanut",
+  "jiru jeeru jeera jira cumin", "dhana dhaniya coriander", "arenda eranda erand aranda castor",
+  "tal til sesame", "soyabin soyabean soybean", "ghau ghav gahu gehu wheat",
+  "bajri bajra millet", "tuver tuvar tur arhar", "mag mug mung moong", "dungli dungali onion",
+  "lasan lahsun garlic", "adad udad urad",
+].map((s) => s.split(" "))
+const canonical: Record<string, string> = {
+  બાજરો: "બાજરી", તલી: "તલ", સોયાબિન: "સોયાબીન",
+  એરંડો: "એરંડા", એરંડ: "એરંડા", ધાણાં: "ધાણા", સિંગદાણા: "મગફળી",
+  જીરુ: "જીરું", ડુંગરી: "ડુંગળી", ડુગળી: "ડુંગળી", તુવર: "તુવેર",
+}
+export function priorityCrop(name: string) {
+  const clean = searchCrop(name)
+  const first = clean.split(/[\s(./-]/)[0]
+  if (/^(કાળા|સફેદ|લાલ) તલ(?:\s|$)/.test(clean)) return "તલ"
+  const crop = Object.hasOwn(canonical, first) ? canonical[first] : first
+  return mainCrops.includes(crop) ? crop : ""
+}
+export function matchesCrop(name: string, translated: string, query: string) {
+  const q = searchCrop(query)
+  if (!q) return true
+  const index = cropAliases.findIndex((names) => names.includes(q))
+  const exact = index < 0 ? q : mainCrops[index]
+  if (mainCrops.includes(exact)) return priorityCrop(name) === exact
+  return searchCrop(name).includes(q) || searchCrop(translated).includes(q)
+}
+type Example = { market: string; row: Row }
+export type CropIndex = Map<string, Map<string, Example[]>>
+export type PriceLine = { crop: string; row?: Row; other?: string }
+
+// Keep two different yards per date so that a local gap never points back to the selected yard.
+export function indexPrices(days: Rates[], index: CropIndex = new Map()) {
+  for (const d of days) {
+    if (!index.has(d.date)) index.set(d.date, new Map())
+    const prices = index.get(d.date)!
+    for (const row of d.rows) {
+      const crop = priorityCrop(row[0])
+      if (!crop) continue
+      const list = prices.get(crop) || []
+      if (list.length === 2 || list.some((r) => r.market === d.market)) continue
+      list.push({ market:d.market, row })
+      prices.set(crop, list)
+    }
+  }
+  return index
+}
+export function archiveIndex(quotes: Feed | null, history: Feed | null, direct: Rates[], checked: string) {
+  const index: CropIndex = new Map()
+  // Prefer the two direct market bulletins for a same-day example.
+  for (const market of new Set([...Object.keys(yardLinks), ...markets])) {
+    const days = mergeDays(market, stateRates(market, quotes, history, checked, true), direct)
+    indexPrices(days, index)
+  }
+  return index
+}
+export function priceLines(day: Rates, index: CropIndex, latest?: CropIndex): PriceLine[] {
+  const seen = new Map<string, Row>()
+  const rest: PriceLine[] = []
+  for (const row of day.rows) {
+    const crop = priorityCrop(row[0])
+    if (crop && !seen.has(crop)) seen.set(crop, row)
+    else rest.push({crop, row})
+  }
+  const lines: PriceLine[] = mainCrops.map((crop) => {
+    const local = seen.get(crop)
+    if (local) return {crop, row:local}
+    const find = (source?: CropIndex) => source?.get(day.date)?.get(crop)?.find((p) => p.market !== day.market)
+    const example = find(latest) || find(index)
+    return example ? {crop, row:example.row, other:example.market} : {crop}
+  })
+  return lines.concat(rest)
+}

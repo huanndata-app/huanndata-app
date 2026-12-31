@@ -1,6 +1,6 @@
 package app.annadata;
 
-import android.content.Context;
+import android.app.Activity;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.net.Uri;
@@ -32,7 +32,7 @@ final class Assets extends WebViewClient {
         return true;
     }
 
-    static void open(Context context, Uri uri) {
+    static void open(Activity context, Uri uri) {
         boolean dial = "tel".equals(uri.getScheme()) && uri.toString().matches("tel:[+]?[0-9]+");
         if (!dial && (!"https".equals(uri.getScheme()) || uri.getHost() == null)) return;
         try {
@@ -40,7 +40,7 @@ final class Assets extends WebViewClient {
             if (!dial) i.addCategory(Intent.CATEGORY_BROWSABLE);
             context.startActivity(i);
         } catch (RuntimeException e) {
-            Toast.makeText(context,"આ લિંક ખોલવાની એપ મળી નથી.",Toast.LENGTH_SHORT).show();
+            Toast.makeText(context,new DisplayPrefs(context).tr("આ લિંક ખોલવાની એપ મળી નથી."),Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -48,7 +48,7 @@ final class Assets extends WebViewClient {
         Uri u = r.getUrl();
         if (!r.isForMainFrame()) return true;
         if (u.toString().startsWith(ROOT) && ("/".equals(u.getPath()) || "/index.html".equals(u.getPath()))) return false;
-        if (r.hasGesture()) open(web.getContext(),u);
+        if (r.hasGesture()) open(activity,u);
         return true;
     }
 

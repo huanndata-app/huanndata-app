@@ -1,4 +1,6 @@
 "use client"
+import { tr, locale, nice, plotLabel, reportText, applyDisplay, defaults, type Preferences } from "../lib/display"
+import { supported } from "../lib/vision"
 import { phone } from "../lib/device"
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import {
@@ -35,7 +37,7 @@ import {
   CheckCircle2,
   ChevronLeft,
 } from "lucide-react"
-import { places, sky, nice, money, crops, today, uid, type Book, type Crop, type Report } from "../lib/farm"
+import { places, sky, money, crops, today, uid, type Book, type Crop, type Report } from "../lib/farm"
 import { useBook, useForecast, useMarket } from "../lib/useFarm"
 import { WeatherCard, Mandi, Empty, CropIcon, Screen, Speak } from "./Dashboard"
 import Manage from "./Manage"
@@ -112,7 +114,7 @@ function ModalSheet({ title, close, children }: { title: string; close: () => vo
     >
       <div className="row">
         <h2>{title}</h2>
-        <button className="circle" aria-label="બંધ કરો" onClick={close}>
+        <button className="circle" aria-label={tr("બંધ કરો")} onClick={close}>
           <X />
         </button>
       </div>
@@ -120,21 +122,21 @@ function ModalSheet({ title, close, children }: { title: string; close: () => vo
     </dialog>
   )
 }
-const getLocation = (s: string) => Object.keys(places).find((city) => s.includes(city))
+const getLocation = (s: string) => Object.keys(places).find((city) => s.includes(city) || s.toLowerCase().includes(tr(city).toLowerCase()))
 function itemDelete(onClick: () => void) {
   return (
     <button
       className="circle danger"
-      title="કાઢી નાખો"
+      title={tr("કાઢી નાખો")}
       onClick={() => {
-        if (confirm("આ નોંધ કાઢી નાખવી છે?")) onClick()
+        if (confirm(tr("આ નોંધ કાઢી નાખવી છે?"))) onClick()
       }}
     >
       <Trash2 size={18} />
     </button>
   )
 }
-function PlusBtn({ onClick, name = "ઉમેરો" }: { onClick: () => void; name?: string }) {
+function PlusBtn({ onClick, name = tr("ઉમેરો") }: { onClick: () => void; name?: string }) {
   return (
     <button className="primary compact" onClick={onClick}>
       <Plus />
@@ -145,10 +147,10 @@ function PlusBtn({ onClick, name = "ઉમેરો" }: { onClick: () => void; n
 function PlaceInput({ book }: { book: Book }) {
   return (
     <label className="field">
-      નજીકનું શહેર
-      <select name="city" defaultValue={book.city}>
+      {tr("નજીકનું શહેર")}
+      <select name="city" defaultValue={tr(book.city)}>
         {Object.keys(places).map((k) => (
-          <option key={k}>{k}</option>
+          <option key={k} value={k}>{tr(k)}</option>
         ))}
       </select>
     </label>
@@ -157,12 +159,12 @@ function PlaceInput({ book }: { book: Book }) {
 function CropField({ book }: { book: Book }) {
   return (
     <label className="field">
-      ખેતર અથવા પાક
+      {tr("ખેતર અથવા પાક")}
       <select name="plot">
-        <option value="">બધાં ખેતર</option>
+        <option value="">{tr("બધાં ખેતર")}</option>
         {book.crops.map((c) => (
           <option key={c.id} value={c.plot + " · " + c.name}>
-            {c.plot} · {c.name}
+            {c.plot} · {tr(c.name)}
           </option>
         ))}
       </select>
@@ -171,6 +173,29 @@ function CropField({ book }: { book: Book }) {
 }
 export default function Anndata() {
   const { book, save, status } = useBook()
+  const [prefs,setPrefs]=useState<Preferences>(defaults)
+  const [customise,setCustomise]=useState(false)
+  const settings=()=>phone?.settings ? phone.settings() : setCustomise(true)
+  useEffect(()=>{
+    function refresh(){
+      let next = defaults
+      try{
+        const saved=JSON.parse(phone?.appearance?.() || localStorage.getItem("annadata.display") || "null")
+        if(["gu","hi","en"].includes(saved?.language)&&["system","dark","light"].includes(saved?.mode))next=saved
+      }catch{ /* No local storage */ }
+      applyDisplay(next)
+      setPrefs({...next})
+    }
+    refresh()
+    const media=window.matchMedia("(prefers-color-scheme: dark)")
+    media.addListener(refresh)
+    window.addEventListener("displaychange",refresh)
+    return ()=>{
+      window.removeEventListener("displaychange",refresh)
+      media.removeListener(refresh)
+    }
+  },[])
+
   const [nav, setNav] = useState<Page>("home"),
     [modal, setModal] = useState<Modal>(null)
   const [chosenCrop, setChosenCrop] = useState("")
@@ -184,6 +209,7 @@ export default function Anndata() {
   const [question, setQuestion] = useState(""),
     [answer, setAnswer] = useState(""),
     [listening, setListening] = useState(false)
+  useEffect(()=>{ setAnswer("") },[prefs.language])
   const weather = useForecast(book.city, nonce),
     market = useMarket(book.market, nonce)
   const reload = () => setNonce((n) => n + 1)
@@ -266,57 +292,55 @@ export default function Anndata() {
       if (modal === "task") setFilter("બાકી")
       if (modal === "expense") setMonth("")
       setModal(null)
-      setMsg("વિગતો સાચવી લીધી")
+      setMsg(tr("વિગતો સાચવી લીધી"))
     }
   }
   function ask(q: string) {
     setQuestion(q)
     let a = ""
     const p = getLocation(q)
-    if (p && p !== book.city && /વરસાદ|હવા|weather|તાપમાન/.test(q))
-      a = "હવામાન પેજ પર શહેરનું નામ દબાવી " + p + " પસંદ કરો."
-    else if (/ભાવ|બજાર|price|મંડી/.test(q)) {
-      const n = crops.find((k) => q.includes(k))
+    if (p && p !== book.city && /વરસાદ|હવા|weather|rain|wind|temperature|मौसम|बारिश|तापमान|हवा|તાપમાન/i.test(q))
+      a = tr("હવામાન પેજ પર શહેરનું નામ દબાવી ") + tr(p) + tr(" પસંદ કરો.")
+    else if (/ભાવ|બજાર|price|મંડી|market|rate|भाव|मंडी|दाम/i.test(q)) {
+      const n = crops.find((k) => q.includes(k) || q.toLowerCase().includes(tr(k).toLowerCase()))
       const rows = (market.latest?.rows || []).filter((r) => !n || r[0].includes(n)).slice(0, 3)
       a =
-        book.market +
-        " યાર્ડ. " +
-        (market.latest?.date ? nice(market.latest.date, true) : "ભાવની તારીખ મળી નથી.") +
-        " પ્રતિ 20 કિલો. " +
+        tr(book.market) +
+        tr(" યાર્ડ. ") +
+        (market.latest?.date ? nice(market.latest.date, true) : tr("ભાવની તારીખ મળી નથી.")) +
+        tr(" પ્રતિ 20 કિલો. ") +
         (rows
-          .map(([k, l, h]) => k + (h ? " " + l + " થી " + h : " પ્રચલિત ભાવ " + l) + " રૂપિયા")
-          .join(". ") || "આ પાકની માહિતી મળી નથી.") +
-        " વેચાણ પહેલાં યાર્ડમાં ખાતરી કરજો."
-    } else if (/વરસાદ|હવા|weather|તાપમાન|છંટકાવ|પવન/.test(q)) {
+          .map(([k, l, h]) => tr(k) + (h ? " " + l + tr(" થી ") + h : tr(" પ્રચલિત ભાવ ") + l) + tr(" રૂપિયા"))
+          .join(". ") || tr("આ પાકની માહિતી મળી નથી.")) +
+        tr(" વેચાણ પહેલાં યાર્ડમાં ખાતરી કરજો.")
+    } else if (/વરસાદ|હવા|weather|rain|wind|temperature|मौसम|बारिश|तापमान|हवा|તાપમાન|છંટકાવ|પવન|spray|छिड़काव/i.test(q)) {
       const w = weather.weather
       a = w
-        ? book.city +
-          "માં " +
-          sky(w.current.weather_code) +
+        ? tr(book.city) + " · " + tr(sky(w.current.weather_code)) +
           ", " +
           Math.round(w.current.temperature_2m) +
-          " ડિગ્રી. " +
-          (w.daily.precipitation_probability_max[0] != null ? "આજે વરસાદની શક્યતા " + rain + " ટકા." : "")
-        : "હાલ હવામાન મળ્યું નથી. હવામાન પેજ પર ફરી તપાસો."
-      if (q.includes("છંટકાવ")) a += " છંટકાવ માટે લેબલ અને સ્થાનિક નિષ્ણાતની સલાહ લો."
-    } else if (/કામ|યાદી|બાકી|કેલેન્ડર|કૅલેન્ડર/.test(q)) {
+          tr(" ડિગ્રી. ") +
+          (w.daily.precipitation_probability_max[0] != null ? tr("આજે વરસાદની શક્યતા ") + rain + tr(" ટકા.") : "")
+        : tr("હાલ હવામાન મળ્યું નથી. હવામાન પેજ પર ફરી તપાસો.")
+      if (q.includes(tr("છંટકાવ"))) a += tr(" છંટકાવ માટે લેબલ અને સ્થાનિક નિષ્ણાતની સલાહ લો.")
+    } else if (/કામ|યાદી|બાકી|કેલેન્ડર|કૅલેન્ડર|task|pending|calendar|काम|बाकी|कैलेंडर/i.test(q)) {
       a = upcoming.length
-        ? "આગળનાં કામ. " +
+        ? tr("આગળનાં કામ. ") +
           upcoming
             .slice(0, 4)
             .map((t) => t.name + " " + nice(t.date))
             .join(". ")
-        : "તમારું કોઈ કામ બાકી નથી. ખેતી કૅલેન્ડરમાં કામ ઉમેરી શકો છો."
-    } else if (/ખર્ચ|જમા|હિસાબ/.test(q)) a = "કુલ આવક " + money(income) + " અને કુલ ખર્ચ " + money(cost) + "."
-    else if (/રોગ|પાન|દવા|સ્કેન|જીવાત/.test(q))
-      a = "પાક સ્કેન ખોલો અને પાનનો નજીકથી ફોટો લો. રિપોર્ટ કૃષિ નિષ્ણાતને મોકલીને ખાતરી કરો."
-    else if (/ખેતર|પાક|વાવ/.test(q))
+        : tr("તમારું કોઈ કામ બાકી નથી. ખેતી કૅલેન્ડરમાં કામ ઉમેરી શકો છો.")
+    } else if (/ખર્ચ|જમા|હિસાબ|expense|cost|income|खर्च|हिसाब|आय/i.test(q)) a = tr("કુલ આવક ") + money(income) + tr(" અને કુલ ખર્ચ ") + money(cost) + "."
+    else if (/રોગ|પાન|દવા|સ્કેન|જીવાત|scan|disease|leaf|pest|रोग|बीमारी|पत्त|स्कैन|कीट/i.test(q))
+      a = tr("પાક સ્કેન ખોલો અને પાનનો નજીકથી ફોટો લો. રિપોર્ટ કૃષિ નિષ્ણાતને મોકલીને ખાતરી કરો.")
+    else if (/ખેતર|પાક|વાવ|farm|sowing|crop|खेत|फसल|बुवाई/i.test(q))
       a = book.crops.length
-        ? book.crops.map((c) => c.name + " " + c.area + " " + c.unit + " · " + c.plot).join(". ")
-        : "મારું ખેતર વિભાગમાં તમારો પાક અને વાવણીની તારીખ ઉમેરો."
+        ? book.crops.map((c) => tr(c.name) + " " + c.area + " " + tr(c.unit) + " · " + c.plot).join(". ")
+        : tr("મારું ખેતર વિભાગમાં તમારો પાક અને વાવણીની તારીખ ઉમેરો.")
     else
       a =
-        "હું બજાર ભાવ, હવામાન, કામ, સ્કેન, પાક અને હિસાબ વિશે જવાબ આપી શકું છું. નીચેનો કોઈ પ્રશ્ન પસંદ કરો."
+        tr("હું બજાર ભાવ, હવામાન, કામ, સ્કેન, પાક અને હિસાબ વિશે જવાબ આપી શકું છું. નીચેનો કોઈ પ્રશ્ન પસંદ કરો.")
     setAnswer(a)
   }
   useEffect(() => {
@@ -338,14 +362,14 @@ export default function Anndata() {
     const win = window as any,
       Rec = win.SpeechRecognition || win.webkitSpeechRecognition
     if (!Rec) {
-      setAnswer("આ બ્રાઉઝરમાં અવાજથી પ્રશ્ન પૂછી શકાતો નથી. પ્રશ્ન લખો અથવા નીચે પસંદ કરો.")
+      setAnswer(tr("આ બ્રાઉઝરમાં અવાજથી પ્રશ્ન પૂછી શકાતો નથી. પ્રશ્ન લખો અથવા નીચે પસંદ કરો."))
       return
     }
     const rec = new Rec()
-    rec.lang = "gu-IN"
+    rec.lang = locale()
     rec.interimResults = false
     rec.onresult = (e: any) => ask(e.results[0][0].transcript)
-    rec.onerror = () => setAnswer("અવાજ મળ્યો નથી. માઇકની પરવાનગી તપાસો અથવા પ્રશ્ન લખો.")
+    rec.onerror = () => setAnswer(tr("અવાજ મળ્યો નથી. માઇકની પરવાનગી તપાસો અથવા પ્રશ્ન લખો."))
     rec.onend = () => setListening(false)
     try {
       rec.start()
@@ -365,7 +389,7 @@ export default function Anndata() {
     return (
       <div className="listLine" key={t.id}>
         <input
-          aria-label={t.name + " પૂર્ણ"}
+          aria-label={t.name + tr(" પૂર્ણ")}
           type="checkbox"
           checked={t.done}
           onChange={() =>
@@ -375,7 +399,7 @@ export default function Anndata() {
         <div className="grow">
           <b className={t.done ? "strike" : ""}>{t.name}</b>
           <small className={t.date < now && !t.done ? "error" : ""}>
-            {nice(t.date, true)} {t.plot ? " · " + t.plot : ""}
+            {nice(t.date, true)} {t.plot ? " · " + plotLabel(t.plot) : ""}
           </small>
         </div>
         {itemDelete(() => save({ tasks: book.tasks.filter((a) => a.id !== t.id) }))}
@@ -391,15 +415,15 @@ export default function Anndata() {
     setTimeout(() => URL.revokeObjectURL(a.href), 15000)
   }
   const titles = {
-    profile: "મારી પ્રોફાઇલ",
-    location: "હવામાનનું સ્થળ",
-    crop: editing ? "પાકની વિગત સુધારો" : "પાક ઉમેરો",
-    task: "નવું કામ ઉમેરો",
-    expense: "હિસાબની નોંધ",
-    store: "એગ્રો સંપર્ક ઉમેરો",
-    alerts: "સૂચનાઓ",
-    report: "પાકનો રિપોર્ટ",
-    about: "માહિતી અને ગોપનીયતા",
+    profile: tr("મારી પ્રોફાઇલ"),
+    location: tr("હવામાનનું સ્થળ"),
+    crop: editing ? tr("પાકની વિગત સુધારો") : tr("પાક ઉમેરો"),
+    task: tr("નવું કામ ઉમેરો"),
+    expense: tr("હિસાબની નોંધ"),
+    store: tr("એગ્રો સંપર્ક ઉમેરો"),
+    alerts: tr("સૂચનાઓ"),
+    report: tr("પાકનો રિપોર્ટ"),
+    about: tr("માહિતી અને ગોપનીયતા"),
   }
   const widgets = (
     <div className="quick">
@@ -408,7 +432,7 @@ export default function Anndata() {
           <span className={"tile " + c}>
             <I />
           </span>
-          <span>{sections[p]}</span>
+          <span>{tr(sections[p])}</span>
           <ChevronRight className="qchev" size={18} />
         </button>
       ))}
@@ -420,45 +444,69 @@ export default function Anndata() {
         <div className="shell bar">
           <button onClick={() => go("home")} className="brand">
             <img src="/logo.png" alt="" />
-            <span>હું અન્નદાતા</span>
+            <span>{tr("હું અન્નદાતા")}</span>
           </button>
           <nav className="desktop">
             {menu.map(([p, I]) => (
               <button onClick={() => go(p)} key={p} className={nav === p ? "selected" : ""}>
                 <I />
-                {sections[p]}
+                {tr(sections[p])}
               </button>
             ))}
           </nav>
           <div className="actions headIcons">
-            <button onClick={() => setModal("alerts")} className="circle notify" aria-label="સૂચનાઓ">
+            <button className="circle" onClick={settings} title={tr("સેટિંગ્સ")} aria-label={tr("સેટિંગ્સ")}><Settings2/></button>
+            <button onClick={() => setModal("alerts")} className="circle notify" aria-label={tr("સૂચનાઓ")}>
               <Bell />
               {count > 0 && <em>{count}</em>}
             </button>
-            <button aria-label="મારી પ્રોફાઇલ" className="circle avatar" onClick={() => setModal("profile")}>
+            <button aria-label={tr("મારી પ્રોફાઇલ")} className="circle avatar" onClick={() => setModal("profile")}>
               <UserRound />
             </button>
           </div>
         </div>
       </header>
+      {customise && <ModalSheet title={tr("સેટિંગ્સ")} close={()=>setCustomise(false)}>
+        <form onSubmit={event=>{
+          event.preventDefault()
+          const fields=new FormData(event.currentTarget)
+          const next={language:fields.get("language"),mode:fields.get("mode")} as Preferences
+          try{localStorage.setItem("annadata.display",JSON.stringify(next))}catch{}
+          applyDisplay(next);setPrefs(next);setCustomise(false)
+        }}>
+          <label className="field">{tr("દેખાવ")}
+            <select name="mode" defaultValue={prefs.mode}>
+              <option value="system">{tr("સિસ્ટમ મુજબ")}</option>
+              <option value="light">{tr("લાઇટ")}</option>
+              <option value="dark">{tr("ડાર્ક")}</option>
+            </select>
+          </label>
+          <label className="field">{tr("ભાષા")}
+            <select name="language" defaultValue={prefs.language}>
+              <option value="gu">ગુજરાતી</option><option value="hi">हिन्दी</option><option value="en">English</option>
+            </select>
+          </label>
+          <button className="primary wide">{tr("સાચવો")}</button>
+        </form>
+      </ModalSheet>}
       <main className="shell">
         {["error", "conflict"].includes(status) && (
           <div className="warning">
             <TriangleAlert size={20} />
             {status === "error"
               ? phone
-                ? "ફોનમાં સાચવેલી નોંધો વાંચી શકાઈ નથી."
-                : "ખાતાની માહિતી મળી નથી. ફરી સાઇન ઇન કરીને પેજ ખોલો."
-              : "નવી માહિતી મેળવવા પેજ ફરી ખોલો."}
+                ? tr("ફોનમાં સાચવેલી નોંધો વાંચી શકાઈ નથી.")
+                : tr("ખાતાની માહિતી મળી નથી. ફરી સાઇન ઇન કરીને પેજ ખોલો.")
+              : tr("નવી માહિતી મેળવવા પેજ ફરી ખોલો.")}
             <button className="textbtn" onClick={() => location.reload()}>
-              ફરી ખોલો
+              {tr("ફરી ખોલો")}
             </button>
           </div>
         )}
         {nav !== "home" && (
           <button className="back" onClick={() => go("home")}>
             <ChevronLeft size={18} />
-            હોમ
+            {tr("હોમ")}
           </button>
         )}
         {nav === "home" && (
@@ -467,19 +515,19 @@ export default function Anndata() {
               <div className="heroText">
                 <button className="place" onClick={() => setModal("location")}>
                   <MapPin size={17} />
-                  {book.city}, ગુજરાત
+                  {tr(book.city)}{tr(", ગુજરાત")}
                   <ChevronDown size={16} />
                 </button>
-                <h1>નમસ્તે, {book.name || "ખેડૂતમિત્ર"}!</h1>
-                <p>આજે તમારા પાકની તંદુરસ્તી તપાસો.</p>
+                <h1>{tr("નમસ્તે,")} {book.name || tr("ખેડૂતમિત્ર")}!</h1>
+                <p>{tr("આજે તમારા પાકની તંદુરસ્તી તપાસો.")}</p>
                 <div className="actions">
                   <button className="gold" onClick={() => go("scan")}>
                     <Camera />
-                    પાક સ્કેન કરો
+                    {tr("પાક સ્કેન કરો")}
                   </button>
                   <button className="glass" onClick={() => go("help")}>
                     <Mic />
-                    સહાયકને પૂછો
+                    {tr("સહાયકને પૂછો")}
                   </button>
                 </div>
               </div>
@@ -489,13 +537,13 @@ export default function Anndata() {
               <Mandi {...mProps} />
             </div>
             <div className="sectionHeading row">
-              <h2>ખેતીનાં સાધનો</h2>
+              <h2>{tr("ખેતીનાં સાધનો")}</h2>
             </div>
             {widgets}
             <div className="row sectionHeading">
-              <h2>મારું ખેતર</h2>
+              <h2>{tr("મારું ખેતર")}</h2>
               <button className="textbtn" onClick={() => go("farm")}>
-                બધા પાક
+                {tr("બધા પાક")}
                 <ChevronRight />
               </button>
             </div>
@@ -504,16 +552,16 @@ export default function Anndata() {
                 <button className="panel" onClick={() => go("farm")} key={c.id}>
                   <CropIcon name={c.name} />
                   <div>
-                    <b>{c.name}</b>
+                    <b>{tr(c.name)}</b>
                     <small>
-                      {c.plot} · {c.area} {c.unit}
+                      {c.plot} · {c.area} {tr(c.unit)}
                     </small>
                   </div>
                 </button>
               ))}
               <button className="panel outline" onClick={() => addCrop()}>
                 <Plus />
-                પાક ઉમેરો
+                {tr("પાક ઉમેરો")}
               </button>
             </div>
           </>
@@ -530,11 +578,11 @@ export default function Anndata() {
         )}
         {nav === "scan" && (
           <Screen
-            title="પાક સ્કેન કરો"
+            title={tr("પાક સ્કેન કરો")}
             attr={
               <button className="textbtn" onClick={() => go("reports")}>
                 <History />
-                રિપોર્ટ
+                {tr("રિપોર્ટ")}
               </button>
             }
           >
@@ -542,7 +590,7 @@ export default function Anndata() {
           </Screen>
         )}
         {nav === "farm" && (
-          <Screen title="મારું ખેતર" attr={<PlusBtn onClick={() => addCrop()} name="પાક ઉમેરો" />}>
+          <Screen title={tr("મારું ખેતર")} attr={<PlusBtn onClick={() => addCrop()} name={tr("પાક ઉમેરો")} />}>
             {book.crops.length ? (
               <div className="gridCards">
                 {book.crops.map((c) => (
@@ -550,55 +598,55 @@ export default function Anndata() {
                     <div className="row">
                       <h2>
                         <CropIcon size={54} name={c.name} />
-                        {c.name}
+                        {tr(c.name)}
                       </h2>
                       <div className="actions">
-                        <button title="સુધારો" className="circle" onClick={() => addCrop(c)}>
+                        <button title={tr("સુધારો")} className="circle" onClick={() => addCrop(c)}>
                           <Pencil size={17} />
                         </button>
                         {itemDelete(() => save({ crops: book.crops.filter((x) => x.id !== c.id) }))}
                       </div>
                     </div>
                     <h3>
-                      {c.plot} · {c.area} {c.unit}
+                      {c.plot} · {c.area} {tr(c.unit)}
                     </h3>
                     <p>
-                      વાવણી {nice(c.date, true)} ·{" "}
-                      {Math.max(0, Math.round((Date.parse(now) - Date.parse(c.date)) / 86400000))} દિવસ
+                      {tr("વાવણી")} {nice(c.date, true)} ·{" "}
+                      {Math.max(0, Math.round((Date.parse(now) - Date.parse(c.date)) / 86400000))} {tr("દિવસ")}
                     </p>
                     <p>{c.note}</p>
                     <button className="textbtn" onClick={() => go("scan", c.name)}>
                       <Camera />
-                      તપાસ કરો
+                      {tr("તપાસ કરો")}
                     </button>
                   </section>
                 ))}
               </div>
             ) : (
               <Empty
-                title="તમારો પહેલો પાક ઉમેરો"
-                body="ખેતરનું નામ, વાવણીની તારીખ અને વિસ્તાર એક જ જગ્યાએ સાચવો."
+                title={tr("તમારો પહેલો પાક ઉમેરો")}
+                body={tr("ખેતરનું નામ, વાવણીની તારીખ અને વિસ્તાર એક જ જગ્યાએ સાચવો.")}
               >
-                <PlusBtn onClick={() => addCrop()} name="પાક ઉમેરો" />
+                <PlusBtn onClick={() => addCrop()} name={tr("પાક ઉમેરો")} />
               </Empty>
             )}
             <div className="row sectionHeading">
-              <h2>ખેતરની નોંધો</h2>
+              <h2>{tr("ખેતરની નોંધો")}</h2>
               <button className="textbtn" onClick={() => go("manage")}>
                 <Settings2 />
-                સંચાલન
+                {tr("સંચાલન")}
               </button>
             </div>
             {widgets}
           </Screen>
         )}
         {nav === "tasks" && (
-          <Screen title="ખેતી કૅલેન્ડર" attr={<PlusBtn name="કામ ઉમેરો" onClick={() => setModal("task")} />}>
+          <Screen title={tr("ખેતી કૅલેન્ડર")} attr={<PlusBtn name={tr("કામ ઉમેરો")} onClick={() => setModal("task")} />}>
             <div className="panel">
               <div className="tabs">
                 {["બાકી", "પૂરાં", "બધાં"].map((t) => (
                   <button key={t} className={t === filter ? "on" : ""} onClick={() => setFilter(t)}>
-                    {t}
+                    {tr(t)}
                   </button>
                 ))}
               </div>
@@ -606,43 +654,43 @@ export default function Anndata() {
                 tasks.map(work)
               ) : (
                 <Empty
-                  title="આ યાદી ખાલી છે"
-                  body="સિંચાઈ, ખેતરની મુલાકાત કે લણણી માટે તારીખ સાથે યાદી બનાવો."
+                  title={tr("આ યાદી ખાલી છે")}
+                  body={tr("સિંચાઈ, ખેતરની મુલાકાત કે લણણી માટે તારીખ સાથે યાદી બનાવો.")}
                 >
-                  <PlusBtn name="કામ ઉમેરો" onClick={() => setModal("task")} />
+                  <PlusBtn name={tr("કામ ઉમેરો")} onClick={() => setModal("task")} />
                 </Empty>
               )}
             </div>
           </Screen>
         )}
         {nav === "expenses" && (
-          <Screen title="જમા-ખર્ચ" attr={<PlusBtn name="નોંધ ઉમેરો" onClick={() => setModal("expense")} />}>
+          <Screen title={tr("જમા-ખર્ચ")} attr={<PlusBtn name={tr("નોંધ ઉમેરો")} onClick={() => setModal("expense")} />}>
             <section className="panel">
               <div className="row">
                 <h2>
                   <Wallet />
-                  હિસાબ
+                  {tr("હિસાબ")}
                 </h2>
                 <select
                   className="month"
-                  aria-label="મહિનો"
+                  aria-label={tr("મહિનો")}
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
                 >
-                  <option value="">બધા મહિના</option>
+                  <option value="">{tr("બધા મહિના")}</option>
                   {Array.from(new Set(book.expenses.map((e) => e.date.slice(0, 7))))
                     .sort()
                     .reverse()
                     .map((m) => (
-                      <option key={m}>{m}</option>
+                      <option key={m} value={m}>{tr(m)}</option>
                     ))}
                 </select>
               </div>
               <div className="ledger">
                 {[
-                  ["જમા", sum(es.filter((e) => e.cost > 0))],
-                  ["ખર્ચ", -sum(es.filter((e) => e.cost < 0))],
-                  ["ચોખ્ખી રકમ", sum(es)],
+                  [tr("જમા"), sum(es.filter((e) => e.cost > 0))],
+                  [tr("ખર્ચ"), -sum(es.filter((e) => e.cost < 0))],
+                  [tr("ચોખ્ખી રકમ"), sum(es)],
                 ].map(([k, c]) => (
                   <div key={k}>
                     <small>{k}</small>
@@ -659,7 +707,7 @@ export default function Anndata() {
                       <div className="grow">
                         <b>{e.name}</b>
                         <small>
-                          {nice(e.date, true)} · {e.plot || "બધાં ખેતર"}
+                          {nice(e.date, true)} · {e.plot ? plotLabel(e.plot) : tr("બધાં ખેતર")}
                         </small>
                       </div>
                       <b className={e.cost < 0 ? "error" : "gain"}>{money(e.cost)}</b>
@@ -667,21 +715,21 @@ export default function Anndata() {
                     </div>
                   ))
               ) : (
-                <p className="meta">હજુ સુધી કોઈ જમા કે ખર્ચ નોંધાયો નથી.</p>
+                <p className="meta">{tr("હજુ સુધી કોઈ જમા કે ખર્ચ નોંધાયો નથી.")}</p>
               )}
             </section>
           </Screen>
         )}
         {nav === "stores" && (
           <Screen
-            title="એગ્રો સ્ટોર"
-            attr={<PlusBtn name="સંપર્ક ઉમેરો" onClick={() => setModal("store")} />}
+            title={tr("એગ્રો સ્ટોર")}
+            attr={<PlusBtn name={tr("સંપર્ક ઉમેરો")} onClick={() => setModal("store")} />}
           >
             <section className="panel">
               <div className="row">
                 <h2>
                   <Store />
-                  મારા સંપર્કો
+                  {tr("મારા સંપર્કો")}
                 </h2>
                 <a
                   className="textbtn"
@@ -693,7 +741,7 @@ export default function Anndata() {
                   }
                 >
                   <MapPinned />
-                  નકશામાં શોધો
+                  {tr("નકશામાં શોધો")}
                 </a>
               </div>
               {book.contacts.length ? (
@@ -703,7 +751,7 @@ export default function Anndata() {
                       <b>{c.name}</b>
                       <small>{c.phone}</small>
                     </div>
-                    <a className="circle" href={"tel:+91" + c.phone} aria-label="ફોન">
+                    <a className="circle" href={"tel:+91" + c.phone} aria-label={tr("ફોન")}>
                       <Phone size={19} />
                     </a>
                     <a
@@ -720,10 +768,10 @@ export default function Anndata() {
                 ))
               ) : (
                 <Empty
-                  title="વિશ્વાસુ સંપર્ક સાચવો"
-                  body="એગ્રો સ્ટોર અથવા કૃષિ નિષ્ણાતનો નંબર ઉમેરો, જેથી પાકનો રિપોર્ટ મોકલી શકો."
+                  title={tr("વિશ્વાસુ સંપર્ક સાચવો")}
+                  body={tr("એગ્રો સ્ટોર અથવા કૃષિ નિષ્ણાતનો નંબર ઉમેરો, જેથી પાકનો રિપોર્ટ મોકલી શકો.")}
                 >
-                  <PlusBtn name="સંપર્ક ઉમેરો" onClick={() => setModal("store")} />
+                  <PlusBtn name={tr("સંપર્ક ઉમેરો")} onClick={() => setModal("store")} />
                 </Empty>
               )}
             </section>
@@ -731,11 +779,11 @@ export default function Anndata() {
         )}
         {nav === "reports" && (
           <Screen
-            title="મારા રિપોર્ટ"
+            title={tr("મારા રિપોર્ટ")}
             attr={
               <button onClick={() => go("scan")} className="primary compact">
                 <Camera />
-                સ્કેન કરો
+                {tr("સ્કેન કરો")}
               </button>
             }
           >
@@ -752,9 +800,9 @@ export default function Anndata() {
                       }}
                     >
                       <b>
-                        {r.crop} · {nice(r.date, true)}
+                        {tr(r.crop)} · {nice(r.date, true)}
                       </b>
-                      <small>{r.summary.split("\n")[0]}</small>
+                      <small>{reportText(r.summary,!!supported[r.crop]).split("\n")[0]}</small>
                     </button>
                     {itemDelete(() => save({ reports: book.reports.filter((x) => x.id !== r.id) }))}
                   </div>
@@ -762,22 +810,21 @@ export default function Anndata() {
               </div>
             ) : (
               <Empty
-                title="હજી કોઈ રિપોર્ટ નથી"
-                body="પાક સ્કેન કર્યા પછી રિપોર્ટ સાચવશો તો અહીં જોઈ શકશો."
+                title={tr("હજી કોઈ રિપોર્ટ નથી")}
+                body={tr("પાક સ્કેન કર્યા પછી રિપોર્ટ સાચવશો તો અહીં જોઈ શકશો.")}
               />
             )}
           </Screen>
         )}
         {nav === "help" && (
-          <Screen title="ખેતી સહાયક">
+          <Screen title={tr("ખેતી સહાયક")}>
             <div className="contained panel">
               <h2>
                 <Mic />
-                ગુજરાતીમાં પૂછો
+                {tr("ગુજરાતીમાં પૂછો")}
               </h2>
               <p className="meta">
-                હવામાન, બજાર ભાવ અને તમારી નોંધોમાંથી માહિતી મેળવો. અવાજ ઓળખવા માટે બ્રાઉઝર તેની વૉઇસ સેવા
-                વાપરી શકે છે.
+                {tr("હવામાન, બજાર ભાવ અને તમારી નોંધોમાંથી માહિતી મેળવો. અવાજ ઓળખવા માટે બ્રાઉઝર તેની વૉઇસ સેવા વાપરી શકે છે.")}
               </p>
               <form
                 className="question"
@@ -789,23 +836,23 @@ export default function Anndata() {
                 <input
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="પ્રશ્ન અહીં લખો"
+                  placeholder={tr("પ્રશ્ન અહીં લખો")}
                   required
                 />
                 <button
                   type="button"
                   className="circle"
-                  aria-label="બોલો"
+                  aria-label={tr("બોલો")}
                   onClick={listen}
                   disabled={listening}
                 >
                   <Mic />
                 </button>
-                <button className="primary" aria-label="પૂછો">
+                <button className="primary" aria-label={tr("પૂછો")}>
                   <Send />
                 </button>
               </form>
-              {listening && <p role="status">બોલો, સાંભળું છું…</p>}
+              {listening && <p role="status">{tr("બોલો, સાંભળું છું…")}</p>}
               {answer && (
                 <div className="callout" aria-live="polite">
                   {answer}
@@ -814,11 +861,11 @@ export default function Anndata() {
               )}
               <div className="actions">
                 {[
-                  "મગફળીનો ભાવ કેટલો છે?",
-                  "આજે વરસાદ આવશે?",
-                  "કયાં કામ બાકી છે?",
-                  "કુલ ખર્ચ કેટલો છે?",
-                  "પાક કેવી રીતે સ્કેન કરું?",
+                  tr("મગફળીનો ભાવ કેટલો છે?"),
+                  tr("આજે વરસાદ આવશે?"),
+                  tr("કયાં કામ બાકી છે?"),
+                  tr("કુલ ખર્ચ કેટલો છે?"),
+                  tr("પાક કેવી રીતે સ્કેન કરું?"),
                 ].map((q) => (
                   <button className="chip" key={q} onClick={() => ask(q)}>
                     {q}
@@ -829,7 +876,7 @@ export default function Anndata() {
           </Screen>
         )}
         {nav === "manage" && (
-          <Screen title="ખેતરનું સંચાલન">
+          <Screen title={tr("ખેતરનું સંચાલન")}>
             <Manage
               book={book}
               save={save}
@@ -841,23 +888,23 @@ export default function Anndata() {
           </Screen>
         )}
         {nav === "more" && (
-          <Screen title="વધુ">
+          <Screen title={tr("વધુ")}>
             {widgets}
             <div className="panel more">
               {phone && (
                 <button onClick={() => phone?.openWeb()}>
-                  મારી ખાનગી વેબ એપ ખોલો
+                  {tr("મારી ખાનગી વેબ એપ ખોલો")}
                   <ChevronRight />
                 </button>
               )}
               {(["manage", "weather", "help", "scan", "farm", "market"] as Page[]).map((p) => (
                 <button key={p} onClick={() => go(p)}>
-                  {sections[p]}
+                  {tr(sections[p])}
                   <ChevronRight />
                 </button>
               ))}
               <button onClick={() => setModal("profile")}>
-                મારી પ્રોફાઇલ
+                {tr("મારી પ્રોફાઇલ")}
                 <ChevronRight />
               </button>
             </div>
@@ -866,18 +913,18 @@ export default function Anndata() {
         <footer>
           <button className="textbtn" onClick={() => setModal("about")}>
             <ShieldCheck />
-            માહિતી અને ગોપનીયતા
+            {tr("માહિતી અને ગોપનીયતા")}
           </button>
           <small role="status">
             {status === "saving"
-              ? "સાચવી રહ્યા છીએ…"
+              ? tr("સાચવી રહ્યા છીએ…")
               : status === "local"
-                ? "આ ઉપકરણ પર સંગ્રહ"
+                ? tr("આ ઉપકરણ પર સંગ્રહ")
                 : status === "server"
-                  ? "ખાનગી એકાઉન્ટ"
+                  ? tr("ખાનગી એકાઉન્ટ")
                   : status === "wait"
-                    ? "માહિતી મેળવી રહ્યા છીએ…"
-                    : "સંગ્રહ ઉપલબ્ધ નથી"}
+                    ? tr("માહિતી મેળવી રહ્યા છીએ…")
+                    : tr("સંગ્રહ ઉપલબ્ધ નથી")}
           </small>
         </footer>
       </main>
@@ -891,7 +938,7 @@ export default function Anndata() {
             <span>
               <I />
             </span>
-            {p === "scan" ? "સ્કેન" : sections[p]}
+            {p === "scan" ? tr("સ્કેન") : p==="market" && prefs.language==="en" ? "Prices" : tr(sections[p])}
           </button>
         ))}
       </nav>
@@ -907,14 +954,14 @@ export default function Anndata() {
             <div className="stack">
               {rain >= 60 && (
                 <button className="callout" onClick={() => go("weather")}>
-                  આજે વરસાદની શક્યતા {rain}%. આગાહી જુઓ.
+                  {tr("આજે વરસાદની શક્યતા")} {rain}{tr("%. આગાહી જુઓ.")}
                 </button>
               )}
               {due.map(work)}
-              {!count && <p>અત્યારે કોઈ સૂચના નથી. આજનાં અને બાકી રહી ગયેલાં કામ અહીં દેખાશે.</p>}
+              {!count && <p>{tr("અત્યારે કોઈ સૂચના નથી. આજનાં અને બાકી રહી ગયેલાં કામ અહીં દેખાશે.")}</p>}
               <button className="secondary" onClick={() => go("tasks")}>
                 <CalendarDays />
-                ખેતી કૅલેન્ડર
+                {tr("ખેતી કૅલેન્ડર")}
               </button>
             </div>
           ) : modal === "report" && report ? (
@@ -923,58 +970,55 @@ export default function Anndata() {
             <div className="about">
               <p>
                 {phone
-                  ? "પાક, ખર્ચ, સંપર્કો, કામ અને રિપોર્ટ આ ફોનમાં જ સંગ્રહાય છે. વેબ એપ સાથે આપમેળે જોડાતા નથી. એપ કાઢતાં પહેલાં નોંધોનો બૅકઅપ લો."
-                  : "આ તમારી ખાનગી “હું અન્નદાતા” એપ છે. ખેતર, હિસાબ, સંપર્કો, કામ અને સાચવેલા રિપોર્ટ તમારા ખાતા માટે અલગ સંગ્રહાય છે."}
+                  ? tr("પાક, ખર્ચ, સંપર્કો, કામ અને રિપોર્ટ આ ફોનમાં જ સંગ્રહાય છે. વેબ એપ સાથે આપમેળે જોડાતા નથી. એપ કાઢતાં પહેલાં નોંધોનો બૅકઅપ લો.")
+                  : tr("આ તમારી ખાનગી “હું અન્નદાતા” એપ છે. ખેતર, હિસાબ, સંપર્કો, કામ અને સાચવેલા રિપોર્ટ તમારા ખાતા માટે અલગ સંગ્રહાય છે.")}
               </p>
               <p>
-                પાકના ફોટા ઉપકરણ પર જ તપાસવામાં આવે છે. AI માટે એપમાંથી Sarox Plangton મોડેલ અને તેના માટેનું
-                સોફ્ટવેર લોડ થાય છે. પરિણામ ખોટું હોઈ શકે છે. દવા કે માત્રા નક્કી કરવા નિષ્ણાતને પૂછો.
+                {tr("પાકના ફોટા ઉપકરણ પર જ તપાસવામાં આવે છે. AI માટે એપમાંથી Sarox Plangton મોડેલ અને તેના માટેનું સોફ્ટવેર લોડ થાય છે. પરિણામ ખોટું હોઈ શકે છે. દવા કે માત્રા નક્કી કરવા નિષ્ણાતને પૂછો.")}
               </p>
               <p>
-                હવામાન માટે પસંદ કરેલા શહેરના અક્ષાંશ અને રેખાંશ Open-Meteoને મોકલાય છે. બજાર ભાવ રાજકોટ અને
-                જૂનાગઢ APMC તેમજ data.gov.inના AGMARKNET સંગ્રહમાંથી મળે છે. ભાવની તારીખ તપાસો.
+                {tr("હવામાન માટે પસંદ કરેલા શહેરના અક્ષાંશ અને રેખાંશ Open-Meteoને મોકલાય છે. બજાર ભાવ રાજકોટ અને જૂનાગઢ APMC તેમજ data.gov.inના AGMARKNET સંગ્રહમાંથી મળે છે. ભાવની તારીખ તપાસો.")}
               </p>
               <p>
-                શેરિંગ, કૉલ અને અવાજની સુવિધા તમારા ફોનની અલગ સેવાઓ દ્વારા ચાલે છે. એપમાં દેખાતી સૂચનાઓ ફોન
-                બંધ હોય ત્યારે મોકલાતી નથી.
+                {tr("શેરિંગ, કૉલ અને અવાજની સુવિધા તમારા ફોનની અલગ સેવાઓ દ્વારા ચાલે છે. એપમાં દેખાતી સૂચનાઓ ફોન બંધ હોય ત્યારે મોકલાતી નથી.")}
               </p>
               <button className="secondary" onClick={exportBook} disabled={!ready}>
                 <Download />
-                મારી નોંધો ડાઉનલોડ કરો
+                {tr("મારી નોંધો ડાઉનલોડ કરો")}
               </button>
             </div>
           ) : (
             <form onSubmit={submit}>
               {modal === "profile" && (
                 <label className="field">
-                  તમારું નામ
-                  <input name="name" maxLength={35} defaultValue={book.name} placeholder="ખેડૂતમિત્ર" />
+                  {tr("તમારું નામ")}
+                  <input name="name" maxLength={35} defaultValue={book.name} placeholder={tr("ખેડૂતમિત્ર")} />
                 </label>
               )}
               {(modal === "location" || modal === "profile") && <PlaceInput book={book} />}
               {modal === "crop" && (
                 <>
                   <label className="field">
-                    પાક
+                    {tr("પાક")}
                     <select name="name" defaultValue={editing?.name}>
                       {crops.map((k) => (
-                        <option key={k}>{k}</option>
+                        <option key={k} value={k}>{tr(k)}</option>
                       ))}
                     </select>
                   </label>
                   <label className="field">
-                    ખેતરનું નામ
+                    {tr("ખેતરનું નામ")}
                     <input
                       name="plot"
                       maxLength={60}
                       defaultValue={editing?.plot}
-                      placeholder="જેમ કે, વાડી"
+                      placeholder={tr("જેમ કે, વાડી")}
                       required
                     />
                   </label>
                   <div className="pair">
                     <label className="field">
-                      વિસ્તાર
+                      {tr("વિસ્તાર")}
                       <input
                         type="number"
                         min=".01"
@@ -987,26 +1031,26 @@ export default function Anndata() {
                       />
                     </label>
                     <label className="field">
-                      એકમ
+                      {tr("એકમ")}
                       <select name="unit" defaultValue={editing?.unit}>
                         {["વીઘા", "એકર", "હેક્ટર", "ગુંઠા"].map((k) => (
-                          <option key={k}>{k}</option>
+                          <option key={k} value={k}>{tr(k)}</option>
                         ))}
                       </select>
                     </label>
                   </div>
                   <label className="field">
-                    વાવણીની તારીખ
+                    {tr("વાવણીની તારીખ")}
                     <input type="date" name="date" required defaultValue={editing?.date || now} max={now} />
                   </label>
                   <label className="field">
-                    નોંધ
+                    {tr("નોંધ")}
                     <textarea
                       name="note"
                       rows={2}
                       maxLength={500}
                       defaultValue={editing?.note}
-                      placeholder="જાત, સિંચાઈ અથવા અન્ય માહિતી"
+                      placeholder={tr("જાત, સિંચાઈ અથવા અન્ય માહિતી")}
                     />
                   </label>
                 </>
@@ -1016,30 +1060,30 @@ export default function Anndata() {
                   {modal === "expense" && (
                     <div className="pair">
                       <label className="field">
-                        પ્રકાર
+                        {tr("પ્રકાર")}
                         <select name="side">
-                          <option>ખર્ચ</option>
-                          <option>જમા</option>
+                          <option value="ખર્ચ">{tr("ખર્ચ")}</option>
+                          <option value="જમા">{tr("જમા")}</option>
                         </select>
                       </label>
                       <label className="field">
-                        રકમ (₹)
+                        {tr("રકમ (₹)")}
                         <input name="sum" type="number" required min=".01" max="100000000" step=".01" />
                       </label>
                     </div>
                   )}
                   <label className="field">
-                    {modal === "task" ? "કામ" : "વિગત"}
+                    {modal === "task" ? tr("કામ") : tr("વિગત")}
                     <input
                       name="name"
                       required
                       maxLength={65}
-                      placeholder={modal === "task" ? "સિંચાઈ" : "જેમ કે, બિયારણ"}
+                      placeholder={modal === "task" ? tr("સિંચાઈ") : tr("જેમ કે, બિયારણ")}
                     />
                   </label>
                   <CropField book={book} />
                   <label className="field">
-                    તારીખ
+                    {tr("તારીખ")}
                     <input
                       type="date"
                       name="date"
@@ -1053,39 +1097,39 @@ export default function Anndata() {
               {modal === "store" && (
                 <>
                   <label className="field">
-                    સ્ટોર અથવા નિષ્ણાતનું નામ
+                    {tr("સ્ટોર અથવા નિષ્ણાતનું નામ")}
                     <input name="name" required maxLength={60} />
                   </label>
                   <label className="field">
-                    મોબાઇલ નંબર (+91)
+                    {tr("મોબાઇલ નંબર (+91)")}
                     <input
                       name="phone"
                       type="tel"
                       inputMode="numeric"
-                      title="10 અંકનો ભારતીય મોબાઇલ નંબર"
+                      title={tr("10 અંકનો ભારતીય મોબાઇલ નંબર")}
                       required
                       maxLength={10}
                       pattern="[6-9][0-9]{9}"
-                      placeholder="10 અંક"
+                      placeholder={tr("10 અંક")}
                     />
                   </label>
                 </>
               )}
               <button disabled={!ready} className="primary wide">
-                {status === "saving" ? "સાચવી રહ્યા છીએ…" : "સાચવો"}
+                {status === "saving" ? tr("સાચવી રહ્યા છીએ…") : tr("સાચવો")}
               </button>
               {modal === "profile" && (
                 <div className="more">
                   <button type="button" onClick={() => go("manage")}>
-                    સામાન અને બૅકઅપ
+                    {tr("સામાન અને બૅકઅપ")}
                     <Settings2 />
                   </button>
                   <button type="button" onClick={() => go("help")}>
-                    ખેતી સહાયક
+                    {tr("ખેતી સહાયક")}
                     <Mic />
                   </button>
                   <button type="button" onClick={() => setModal("about")}>
-                    માહિતી અને ડેટા ડાઉનલોડ
+                    {tr("માહિતી અને ડેટા ડાઉનલોડ")}
                     <Info />
                   </button>
                 </div>

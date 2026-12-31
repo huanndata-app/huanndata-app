@@ -1,5 +1,6 @@
 "use client"
-import { phone } from "../lib/device"
+import { tr, locale, nice } from "../lib/display"
+import { phone, liveExamples } from "../lib/device"
 import { useState } from "react"
 import {
   CloudSun,
@@ -24,9 +25,9 @@ import {
   CloudMoon,
   Moon,
 } from "lucide-react"
-import { nice, money, sky, today, crops, type Book } from "../lib/farm"
-import { markets, yardLinks, searchCrop, type Row } from "../lib/market"
-import { useForecast, useMarket } from "../lib/useFarm"
+import { money, sky, today, crops, type Book } from "../lib/farm"
+import { markets, yardLinks, priceLines, matchesCrop, mainCrops, type Row } from "../lib/market"
+import { useForecast, useMarket, localExamples } from "../lib/useFarm"
 export function CropIcon({ name, size = 44 }: { name: string; size?: number }) {
   const idx = crops.slice(0, 11).findIndex((n) => name.includes(n))
   const n = idx === -1 ? 11 : idx
@@ -81,7 +82,7 @@ export function Screen({
 }
 export function Speak({ text }: { text: string }) {
   return (
-    <button className="circle" title="સાંભળો" aria-label="સાંભળો" onClick={() => speak(text)}>
+    <button className="circle" title={tr("સાંભળો")} aria-label={tr("સાંભળો")} onClick={() => speak(text)}>
       <Volume2 size={20} />
     </button>
   )
@@ -89,18 +90,18 @@ export function Speak({ text }: { text: string }) {
 export function speak(text: string) {
   if (phone) return phone.speak(text)
   if (!window.speechSynthesis) {
-    alert("આ ફોનમાં અવાજની સુવિધા ઉપલબ્ધ નથી.")
+    alert(tr("આ ફોનમાં અવાજની સુવિધા ઉપલબ્ધ નથી."))
     return
   }
   speechSynthesis.cancel()
   const audio = new SpeechSynthesisUtterance(text)
-  audio.lang = "gu-IN"
+  audio.lang = locale()
   audio.rate = 0.88
   const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith("gu"))
   if (voice) audio.voice = voice
   audio.onerror = (e) => {
     if (!["interrupted", "canceled"].includes(e.error))
-      alert("ગુજરાતી અવાજ ઉપલબ્ધ નથી. ફોનના ટેક્સ્ટ ટુ સ્પીચ સેટિંગ તપાસો.")
+      alert(tr("ગુજરાતી અવાજ ઉપલબ્ધ નથી. ફોનના ટેક્સ્ટ ટુ સ્પીચ સેટિંગ તપાસો."))
   }
   speechSynthesis.speak(audio)
 }
@@ -161,37 +162,36 @@ export function WeatherCard({
   const c = w?.current,
     first = days[0],
     night = c?.is_day === 0
-  const desc = c ? sky(c.weather_code) : first ? sky(first[3]) : ""
+  const desc = tr(c ? sky(c.weather_code) : first ? sky(first[3]) : "")
   const pct = w?.daily.precipitation_probability_max[0]
   const summary =
-    city +
-    "માં " +
+    tr(city) + " · " +
     desc +
-    (c ? " તાપમાન " + Math.round(c.temperature_2m) + " ડિગ્રી. " : " ") +
-    (first ? "મહત્તમ " + first[1] + " અને લઘુતમ " + first[2] + " ડિગ્રી." : "") +
-    (pct != null ? "વરસાદની શક્યતા " + pct + " ટકા." : "")
+    (c ? tr(" તાપમાન ") + Math.round(c.temperature_2m) + tr(" ડિગ્રી. ") : " ") +
+    (first ? tr("મહત્તમ ") + first[1] + tr(" અને લઘુતમ ") + first[2] + tr(" ડિગ્રી.") : "") +
+    (pct != null ? tr("વરસાદની શક્યતા ") + pct + tr(" ટકા.") : "")
   return (
     <div className="weatherstack">
       <section className={"panel weather " + (night ? "night" : "")}>
         <div className="row">
           <h2>
             <CloudSun />
-            હવામાન
+            {tr("હવામાન")}
           </h2>
           {full ? (
-            <button disabled={busy} className="circle" aria-label="ફરી તપાસો" onClick={reload}>
+            <button disabled={busy} className="circle" aria-label={tr("ફરી તપાસો")} onClick={reload}>
               <RefreshCw size={19} className={busy ? "spin" : ""} />
             </button>
           ) : (
             <button className="textbtn" onClick={open}>
-              આગાહી જુઓ
+              {tr("આગાહી જુઓ")}
               <ChevronRight />
             </button>
           )}
         </div>
         <button className="place" onClick={change}>
           <MapPin size={16} />
-          {city}, ગુજરાત <ChevronDown size={15} />
+          {tr(city)}{tr(", ગુજરાત")} <ChevronDown size={15} />
         </button>
         <div className="weatherMain">
           {!!first ? (
@@ -200,24 +200,24 @@ export function WeatherCard({
               <p>{desc}</p>
               <small>
                 {c
-                  ? (old ? "સાચવેલું · " : "") +
-                    "આજે " +
+                  ? (old ? tr("સાચવેલું · ") : "") +
+                    tr("આજે ") +
                     c.time.slice(11, 16) +
                     " · " +
                     first[1] +
                     "° / " +
                     first[2] +
                     "°"
-                  : nice(first[0]) + " · સંગ્રહિત આગાહી"}
+                  : nice(first[0]) + tr(" · સંગ્રહિત આગાહી")}
               </small>
             </div>
           ) : (
             <div>
-              <h3>{busy ? "હવામાન તપાસી રહ્યા છીએ…" : "આગાહી મળી નથી"}</h3>
+              <h3>{busy ? tr("હવામાન તપાસી રહ્યા છીએ…") : tr("આગાહી મળી નથી")}</h3>
               {!busy && (
                 <button className="textbtn" onClick={reload}>
                   <RefreshCw />
-                  ફરી તપાસો
+                  {tr("ફરી તપાસો")}
                 </button>
               )}
             </div>
@@ -233,9 +233,9 @@ export function WeatherCard({
         {c ? (
           <div className="weatherStats">
             {[
-              [Droplets, "ભેજ", c.relative_humidity_2m + "%"],
-              [Wind, "પવન", Math.round(c.wind_speed_10m) + " કિમી/ક"],
-              [CloudRainWind, "વરસાદ", pct == null ? "—" : pct + "%"],
+              [Droplets, tr("ભેજ"), c.relative_humidity_2m + "%"],
+              [Wind, tr("પવન"), Math.round(c.wind_speed_10m) + tr(" કિમી/ક")],
+              [CloudRainWind, tr("વરસાદ"), pct == null ? "—" : pct + "%"],
             ].map(([Icon, k, v]: any) => (
               <div key={k}>
                 <Icon size={20} />
@@ -264,7 +264,7 @@ export function WeatherCard({
           <div className="weatherStats">
             <button onClick={change} className="textbtn">
               <MapPinned />
-              બીજું શહેર પસંદ કરો
+              {tr("બીજું શહેર પસંદ કરો")}
             </button>
           </div>
         )}
@@ -274,35 +274,35 @@ export function WeatherCard({
           <div className="row">
             <h2>
               <CalendarDays />
-              દિવસવાર આગાહી
+              {tr("દિવસવાર આગાહી")}
             </h2>
             {first && <Speak text={summary} />}
           </div>
           {days.map(([d, h, l, code], i) => (
             <div className="forecastLine" key={d}>
-              <b>{i ? nice(d) : "આજે"}</b>
+              <b>{i ? nice(d) : tr("આજે")}</b>
               <span>
                 <WeatherIcon code={code} size={23} />
-                {sky(code)}
+                {tr(sky(code))}
               </span>
               <strong>
                 {h}° / {l}°
               </strong>
               <small>
-                {w && w.daily.precipitation_sum[i] != null ? w.daily.precipitation_sum[i] + " મિમી" : ""}
+                {w && w.daily.precipitation_sum[i] != null ? w.daily.precipitation_sum[i] + tr(" મિમી") : ""}
               </small>
             </div>
           ))}
-          {!days.length && <p>હવામાનની નવી માહિતી માટે ઇન્ટરનેટ તપાસો.</p>}
+          {!days.length && <p>{tr("હવામાનની નવી માહિતી માટે ઇન્ટરનેટ તપાસો.")}</p>}
           <p className="meta">
             {w ? (
               <a href="https://open-meteo.com/" rel="noreferrer" target="_blank">
-                Open-Meteo · હવામાન માહિતી
+                {tr("Open-Meteo · હવામાન માહિતી")}
               </a>
             ) : (
-              "28 ડિસેમ્બર 2026ની જૂનાગઢની સંગ્રહિત આગાહી મર્યાદિત દિવસો માટે ઉપલબ્ધ છે."
+              tr("28 ડિસેમ્બર 2026ની જૂનાગઢની સંગ્રહિત આગાહી મર્યાદિત દિવસો માટે ઉપલબ્ધ છે.")
             )}{" "}
-            · સમય ભારત મુજબ
+            {tr("· સમય ભારત મુજબ")}
           </p>
         </section>
       )}
@@ -332,10 +332,17 @@ export function Mandi({
     [kg, setKg] = useState("20")
   const calc = r?.rows.find((a) => a[0] === selected)
   const star = (a: Row) => book.stars.includes(a[0])
-  const rows = (r?.rows || [])
-    .filter((a) => !full || ((!fav || star(a)) && searchCrop(a[0]).includes(searchCrop(q))))
-    .sort((a, b) => Number(star(b)) - Number(star(a)))
-  const onlyModal = rows.length > 0 && rows.every((a) => a[2] === undefined)
+  const [localOnly,setLocalOnly] = useState(false)
+  const lines = r ? priceLines(r,localExamples(),liveExamples).filter(({row,crop,other})=>{
+    if (!full) return true
+    if (localOnly && (other || !row)) return false
+    if (fav && (other || !row || !star(row))) return false
+    const name = row?.[0] || crop
+    return matchesCrop(name,tr(name),q) || (!!crop && matchesCrop(crop,tr(crop),q))
+  }) : []
+  const rows = lines.flatMap(line=>line.row && !line.other ? [line.row] : [])
+  const onlyModal = lines.length>0 && lines.every(line => line.row?.[2]===undefined)
+  const alternate = lines.some(line=>line.other)
   function changeDay(day: string) {
     setDate(day)
     setSelected("")
@@ -344,7 +351,7 @@ export function Mandi({
     <label className="picker">
       <MapPin size={17} />
       <select
-        aria-label="શહેર / માર્કેટ યાર્ડ"
+        aria-label={tr("શહેર / માર્કેટ યાર્ડ")}
         value={book.market}
         onChange={(e) => {
           save({ market: e.target.value })
@@ -352,7 +359,7 @@ export function Mandi({
         }}
       >
         {markets.map((m) => (
-          <option key={m}>{m}</option>
+          <option key={m} value={m}>{tr(m)}</option>
         ))}
       </select>
       <ChevronDown size={15} />
@@ -364,15 +371,15 @@ export function Mandi({
         <div className="row">
           <h2>
             <ChartNoAxesCombined />
-            બજાર ભાવ
+            {tr("બજાર ભાવ")}
           </h2>
           {full ? (
-            <button disabled={busy} title="ભાવ ફરી તપાસો" className="circle" onClick={reload}>
+            <button disabled={busy} title={tr("ભાવ ફરી તપાસો")} className="circle" onClick={reload}>
               <RefreshCw size={19} className={busy ? "spin" : ""} />
             </button>
           ) : (
             <button className="textbtn" onClick={open}>
-              બધા ભાવ
+              {tr("બધા ભાવ")}
               <ChevronRight />
             </button>
           )}
@@ -380,14 +387,14 @@ export function Mandi({
         {full ? (
           <div className="yardSelect">
             <div>
-              <span>શહેર / માર્કેટ યાર્ડ</span>
+              <span>{tr("શહેર / માર્કેટ યાર્ડ")}</span>
               {who}
             </div>
             <label>
-              <span>ભાવની તારીખ</span>
+              <span>{tr("ભાવની તારીખ")}</span>
               <input
                 type="date"
-                aria-label="ભાવની તારીખ"
+                aria-label={tr("ભાવની તારીખ")}
                 value={date || r?.date || ""}
                 max={today()}
                 onChange={(e) => changeDay(e.target.value)}
@@ -397,14 +404,14 @@ export function Mandi({
         ) : (
           <div className="marketInfo">
             {who}
-            <small>{r ? (r.snapshot ? "સંગ્રહિત · " : "") + nice(r.date, true) : "ભાવ મળ્યા નથી"}</small>
+            <small>{r ? (r.snapshot ? tr("સંગ્રહિત · ") : "") + nice(r.date, true) : tr("ભાવ મળ્યા નથી")}</small>
           </div>
         )}
         {full && (
           <>
-            <div className="yardDays" aria-label="ઉપલબ્ધ તારીખો">
+            <div className="yardDays" aria-label={tr("ઉપલબ્ધ તારીખો")}>
               <button className="chip" aria-pressed={!date} onClick={() => changeDay("")}>
-                છેલ્લા ભાવ
+                {tr("છેલ્લા ભાવ")}
               </button>
               {days.map((d) => (
                 <button
@@ -422,11 +429,11 @@ export function Mandi({
               <label className="search">
                 <Search size={20} />
                 <input
-                  aria-label="પાક શોધો"
+                  aria-label={tr("પાક શોધો")}
                   type="search"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="પાક શોધો"
+                  placeholder={tr("પાક શોધો")}
                 />
               </label>
               <button
@@ -435,34 +442,51 @@ export function Mandi({
                 onClick={() => setFav(!fav)}
               >
                 <Star size={18} fill={fav ? "currentColor" : "none"} />
-                પસંદગી
+                {tr("પસંદગી")}
               </button>
             </div>
+            <div className="yardScope">
+              <b>{tr("મુખ્ય પાક પહેલાં")}</b>
+              <label><input type="checkbox" checked={localOnly} onChange={e=>setLocalOnly(e.target.checked)} /> {tr("ફક્ત આ યાર્ડ")}</label>
+            </div>
             <div className="priceSummary" aria-live="polite">
-              <b>પ્રતિ 20 કિલો</b>
+              <b>{tr("પ્રતિ 20 કિલો")}</b>
               {r && (
                 <span>
-                  {nice(r.date, true)} · {rows.length} ભાવ{r.snapshot ? " · સંગ્રહિત" : ""}
+                  {nice(r.date, true)} · {rows.length} {tr("ભાવ")}{r.snapshot ? tr(" · સંગ્રહિત") : ""}
                 </span>
               )}
             </div>
           </>
         )}
-        {!!rows.length && (
+        {alternate && <p className="yardHint">{tr("અહીં ભાવ ન મળે તો એ જ તારીખના બીજા યાર્ડનું નામ અને ભાવ અલગ બતાવ્યા છે.")}</p>}
+        {!!lines.length && (
           <div className="rateLine tablehead">
-            <span>{full ? "પાક / જાત" : "પાક · 20 કિલો"}</span>
+            <span>{full ? tr("પાક / જાત") : tr("પાક · 20 કિલો")}</span>
             {onlyModal ? (
-              <span className="modalRate">પ્રચલિત ભાવ</span>
+              <span className="modalRate">{tr("પ્રચલિત ભાવ")}</span>
             ) : (
               <>
-                <span>ઓછો ભાવ</span>
-                <span>વધુ ભાવ</span>
+                <span>{tr("ઓછો ભાવ")}</span>
+                <span>{tr("વધુ ભાવ")}</span>
               </>
             )}
             {full && <span />}
           </div>
         )}
-        {rows.slice(0, full ? rows.length : 3).map((a) => (
+        {lines.slice(0, full ? lines.length : mainCrops.length).map(({row:a,other,crop}) => {
+          if (!a || other) return (
+            <div key={"else-"+crop} className="priorityElse">
+              <div><b>{tr(crop)}</b>
+                {other && a && <small>{tr("બીજું યાર્ડ")} · {tr(other)}{a[0]!==crop ? " · "+tr(a[0]) : ""}</small>}
+              </div>
+              <div>{!a ? <small>{tr("આ તારીખે ભાવ નથી")}</small> :
+                <><b>{money(a[1])}{a[2]!==undefined && " – "+money(a[2])}</b>
+                <small>{a[2]===undefined ? tr("પ્રચલિત ભાવ")+" · " : ""}{nice(r!.date,true)}</small></>}
+              </div>
+            </div>
+          )
+          return (
           <div className="rateLine" key={a[0]}>
             <button
               className="itemname"
@@ -473,11 +497,11 @@ export function Mandi({
               }}
             >
               <CropIcon name={a[0]} size={full ? 42 : 38} />
-              {a[0]}
+              {tr(a[0])}
             </button>
             {a[2] === undefined ? (
               <b className="modalRate">
-                {!onlyModal && <small>પ્રચલિત </small>}
+                {!onlyModal && <small>{tr("પ્રચલિત")} </small>}
                 {money(a[1])}
               </b>
             ) : (
@@ -489,7 +513,7 @@ export function Mandi({
             {full && (
               <button
                 className="circle"
-                aria-label={a[0] + " પસંદ કરો"}
+                aria-label={tr(a[0]) + tr(" પસંદ કરો")}
                 aria-pressed={star(a)}
                 onClick={() =>
                   save({ stars: star(a) ? book.stars.filter((n) => n !== a[0]) : [...book.stars, a[0]] })
@@ -499,32 +523,33 @@ export function Mandi({
               </button>
             )}
           </div>
-        ))}
-        {!rows.length && (
+        )})}
+        {!lines.length && (
           <div className="priceEmpty">
             {r ? (
               <>
-                <p>{fav ? "પસંદ કરેલા પાકના ભાવ મળ્યા નથી." : "આ નામના પાકનો ભાવ મળ્યો નથી."}</p>
+                <p>{fav ? tr("પસંદ કરેલા પાકના ભાવ મળ્યા નથી.") : tr("આ નામના પાકનો ભાવ મળ્યો નથી.")}</p>
                 <button
                   className="textbtn"
                   onClick={() => {
+                    setLocalOnly(false)
                     setFav(false)
                     setQ("")
                   }}
                 >
-                  બધા પાક બતાવો
+                  {tr("બધા પાક બતાવો")}
                 </button>
               </>
             ) : busy ? (
-              <p>ભાવ તપાસી રહ્યા છીએ…</p>
+              <p>{tr("ભાવ તપાસી રહ્યા છીએ…")}</p>
             ) : (
               <>
                 <p>
-                  {book.market} યાર્ડમાં {date ? nice(date, true) + "ના " : ""}ભાવ ઉપલબ્ધ નથી.
+                  {tr(book.market)} · {date ? nice(date, true) + " · " : ""}{tr("ભાવ ઉપલબ્ધ નથી.")}
                 </p>
                 {full && feed.latest && (
                   <button className="textbtn" onClick={() => changeDay("")}>
-                    {nice(feed.latest.date, true)}ના ભાવ જુઓ
+                    {tr("બધા ભાવ")} · {nice(feed.latest.date, true)}
                   </button>
                 )}
               </>
@@ -535,14 +560,14 @@ export function Mandi({
           <>
             {rows.some((a) => a[2] === undefined) && (
               <p className="meta">
-                પ્રચલિત ભાવ એટલે જે ભાવે સૌથી વધુ સોદા થયા. આ નોંધો માટે ઓછો અને વધુ ભાવ મળ્યો નથી.
+                {tr("પ્રચલિત ભાવ એટલે જે ભાવે સૌથી વધુ સોદા થયા. આ નોંધો માટે ઓછો અને વધુ ભાવ મળ્યો નથી.")}
               </p>
             )}
-            <p className="meta">વેચાણની રકમ ગણવા પાકનું નામ દબાવો. સોદા પહેલાં યાર્ડમાં ભાવની ખાતરી કરો.</p>
+            <p className="meta">{tr("વેચાણની રકમ ગણવા પાકનું નામ દબાવો. સોદા પહેલાં યાર્ડમાં ભાવની ખાતરી કરો.")}</p>
             <p className="meta">
               {r.source === "yard" ? (
                 <a target="_blank" rel="noreferrer" href={yardLinks[r.market]}>
-                  {r.market} APMC
+                  {tr(r.market)} APMC
                 </a>
               ) : (
                 <>
@@ -560,7 +585,7 @@ export function Mandi({
                 </>
               )}
               {" · "}
-              {r.snapshot ? "સંગ્રહિત" : "તપાસ્યું"} {nice(r.checked, true)}
+              {r.snapshot ? tr("સંગ્રહિત") : tr("તપાસ્યું")} {nice(r.checked, true)}
             </p>
           </>
         )}
@@ -585,30 +610,30 @@ function CalculatorPanel({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="વેચાણ ગણતરી"
+        aria-label={tr("વેચાણ ગણતરી")}
         className="sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <h2>
           <Calculator />
-          {calc[0]}
+          {tr(calc[0])}
         </h2>
         <label className="field">
-          વજન (કિલો)
+          {tr("વજન (કિલો)")}
           <input type="number" min="0" value={kg} onChange={(e) => setKg(e.target.value)} />
         </label>
         <div className="callout">
-          કુલ અંદાજિત વેચાણ {calc[2] === undefined ? " · પ્રચલિત ભાવ મુજબ" : ""}
+          {tr("કુલ અંદાજિત વેચાણ")} {calc[2] === undefined ? tr(" · પ્રચલિત ભાવ મુજબ") : ""}
           <h2>
             {Number(kg) > 0
               ? money((calc[1] * +kg) / 20) +
                 (calc[2] === undefined ? "" : " – " + money((calc[2] * +kg) / 20))
-              : "વજન દાખલ કરો"}
+              : tr("વજન દાખલ કરો")}
           </h2>
-          ખર્ચની કપાત પહેલાં
+          {tr("ખર્ચની કપાત પહેલાં")}
         </div>
         <button onClick={close} className="primary wide">
-          બંધ કરો
+          {tr("બંધ કરો")}
         </button>
       </section>
     </div>

@@ -72,7 +72,7 @@ export const crops = [
   "કેપ્સિકમ",
   "અન્ય",
 ]
-export const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" })
+export const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10)
 export const nice = (d: string, year = false) =>
   new Date(d + "T06:00:00Z").toLocaleDateString("gu-IN-u-nu-latn", {
     day: "numeric",

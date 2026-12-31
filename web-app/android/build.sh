@@ -18,6 +18,7 @@ fi
 echo "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2  $aar" | sha256sum -c -
 unzip -oq "$aar" classes.jar 'jni/*' -d "$build/generated"
 mv "$build/generated/jni" "$build/generated/lib"
+cp ../lib/strings.json "$build/assets/strings.json"
 cp -R "$build/site" "$build/assets/site"
 printf '%s' "${APP_WEB_URL:-}" > "$build/assets/online.txt"
 cp -R res/. "$build/res/"

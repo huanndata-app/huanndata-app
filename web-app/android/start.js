@@ -1,8 +1,26 @@
+(function(){
+  try{
+    var choice=JSON.parse(window.AnnadataAndroid.appearance())
+    document.documentElement.lang=choice.language
+    document.documentElement.dataset.theme=choice.dark?"dark":"light"
+    if(choice.dark){
+      document.body.style.backgroundColor="#101c17"
+      document.body.style.color="#edf6f1"
+    }
+    if(choice.language!=="gu"){
+      var hi=choice.language==="hi"
+      document.querySelector("h2").textContent=hi?"मैं अन्नदाता":"Hu Annadata"
+      document.getElementById("starting").textContent=hi?"आपका खेत खुल रहा है…":"Opening your farm…"
+    }
+  }catch(e){}
+})()
 // This file also runs on devices that need a WebView update to load the app.
 setTimeout(function () {
   var message = document.getElementById("starting")
   if (message)
     message.textContent =
+      document.documentElement.lang==="en"?"Update Android System WebView and Chrome, then reopen the app.":
+      document.documentElement.lang==="hi"?"Android System WebView और Chrome अपडेट करके ऐप फिर खोलें।":
       "એપ ખૂલી શકી નથી. Play Storeમાંથી Android System WebView અને Chrome અપડેટ કરીને ફરી ખોલો."
 }, 12000)
 if (!Object.hasOwn)
